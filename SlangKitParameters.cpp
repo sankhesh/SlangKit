@@ -167,6 +167,18 @@ BindingPlan planBindings(
       plan.resources.push_back(std::move(resource));
       break;
     }
+    case BindingKind::ReadOnlyStorageBuffer: {
+      // A StructuredBuffer field of a user type: arrays the renderer binds by path,
+      // as it binds textures. Read-write buffers stay unsupported.
+      BindingPlan::Resource resource;
+      resource.name    = b.name;
+      resource.field   = relativeName(b.name);
+      resource.group   = b.group;
+      resource.binding = b.binding;
+      resource.kind    = b.kind;
+      plan.resources.push_back(std::move(resource));
+      break;
+    }
     default:
       plan.unsupported.push_back(b);
       break;
