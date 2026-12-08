@@ -63,10 +63,29 @@ them to a directory for editors and other tools.
 | `slangkit_shading` | `IMaterial`, `ILightingModel`, `INormalModifier`, `ISurfaceOutput`, `IVertexModifier`, their sample structs, and defaults: `HostDrivenMaterial`, `PhongLighting`, `LambertLighting`, `CookTorranceLighting`, `GeometricNormal`, `StandardOutput`, `IdentityVertex` |
 | `slangkit_hooks` | `IShaderHooks` (`vertex`, `position`, `clip`, `color`, `normal`, `lit`, `output`, each a no-op unless overridden), `VertexContext`, `FragmentContext`, `DefaultHooks`, `HookBlock<H>` |
 | `slangkit_surface` | `ISurfaceSource` and the shading sequence both renderers share: `shadeVertex()`, `shadeSurface()` |
-| `slangkit_volume` | `IVolumeSampler`, `ITransferFunction`, `IMacrocells`, `IVolumeHooks` and `marchVolume()`, a single volume ray march with every blend mode, empty-space skipping and intensity projection pruning; plus ray setup, opacity correction, VTK's volume lighting and `classifyCell()` for macrocell classification |
+| `slangkit_volume` | `IVolumeSampler`, `ITransferFunction`, `IMacrocells`, `IVolumeHooks` and `marchVolume()`, a single volume ray march with every blend mode, empty-space skipping and intensity projection pruning; `IVolumeShaderHooks` (`clip`, `opacity`, `color`, `lit`, `output`, each a no-op unless overridden), `VolumeSample`, `DefaultVolumeShaderHooks` and `VolumeHookBlock<H>`, with which a user's module changes the samples of the march; plus ray setup, opacity correction, VTK's volume lighting and `classifyCell()` for macrocell classification |
 | `slangkit_intersect` | `Ray`, `Hit`, `pixelToNdc()` and `unprojectRay()`, which builds a ray through a pixel from the near to the far plane; closest-hit `intersectSphere()`, `intersectCone()`, `intersectDisc()`, `intersectCappedCone()` and `intersectCurveSegment()` for ray-cast spheres, cylinders, cones and tubes |
 | `slangkit_attributes` | `[Range]` and `[Label]`, which reach the parameter schema without changing the shader |
 | `slangkit_core` | `PI`, Reinhard tone mapping and gamma helpers |
+
+`IVolumeHooks` is the renderer's side of a volume march: what it hides, how it
+lights a sample and its isosurface values. `IVolumeShaderHooks` is the user's
+side, the volume counterpart of `IShaderHooks`. `marchVolume()` takes one of
+each and calls the user's hooks on a `VolumeSample`:
+
+| Method | Runs | Changes |
+| --- | --- | --- |
+| `clip()` | Before a sample is read, in every blend mode; `false` skips it | — |
+| `opacity()` | After the opacity transfer function, before the opacity is corrected for the step | `opacity` |
+| `color()` | After the color transfer function, on samples that are not transparent | `color` |
+| `lit()` | After lighting | `color` |
+| `output()` | Once per ray that the volume covers | `VolumeResult.color` |
+
+`opacity()`, `color()` and `lit()` run on the samples of a composite march and
+on the crossings of an isosurface. A march that skips empty space leaves out the
+cells its transfer function empties before any hook runs, so `opacity()` cannot
+make those visible. `VolumeSample.gradient` is the scalar gradient when the
+march computed one for lighting or for gradient opacity, and zero otherwise.
 
 A light reaches a lighting model as `LightSample.irradiance`, the
 irradiance in W/m² on a surface facing it. A lighting model multiplies it by

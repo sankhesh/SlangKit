@@ -1,5 +1,8 @@
 import slangkit_volume;
 
+type_param U : IVolumeShaderHooks;
+typealias Default_IVolumeShaderHooks = DefaultVolumeShaderHooks;
+
 struct Params
 {
     float4x4 inverseViewProjection;
@@ -26,6 +29,7 @@ struct Params
 [vk::binding(5, 0)] StructuredBuffer<float2> ranges;
 [vk::binding(6, 0)] StructuredBuffer<float2> extremeTable;
 [vk::binding(7, 0)] RWStructuredBuffer<float2> classified;
+[vk::binding(32, 1)] ConstantBuffer<VolumeHookBlock<U>> hookBlock;
 
 struct WholeVolume : IVolumeSampler
 {
@@ -117,7 +121,7 @@ VolumeMarch marchAt(float4 position)
 float4 fragmentMain(float4 position : SV_Position) : SV_Target
 {
     VolumeResult r = marchVolume(WholeVolume(), TableTransfer(), BufferCells(), Headlight(),
-                                 rayAt(position), marchAt(position));
+                                 hookBlock.hooks, rayAt(position), marchAt(position));
     if (!r.covered)
         discard;
     return r.color;

@@ -35,12 +35,19 @@ if(TARGET skc)
     --no-tint)
   skc_test(Volume 0 "" ${_data}/volume_host.slang -e fragmentMain -e fragmentPlain -e classify
     --no-tint)
+  skc_test(VolumeHooks 0 "hooks.depth.*Range.*Depth"
+    ${_data}/volume_host.slang -e fragmentMain -m ${_data}/volume_hooks.slang
+    -s IVolumeShaderHooks=Fade --schema - --no-tint)
   skc_test(Intersect 0 "" ${_data}/intersect_host.slang -e castRays -e impostor --no-tint)
   if(SLANGKIT_TINT_EXECUTABLE)
     skc_test(IntersectWithTint 0 ""
       ${_data}/intersect_host.slang -e castRays -e impostor --tint ${SLANGKIT_TINT_EXECUTABLE})
     skc_test(VolumeWithTint 0 ""
       ${_data}/volume_host.slang -e fragmentMain -e fragmentPlain -e classify
+      --tint ${SLANGKIT_TINT_EXECUTABLE})
+    skc_test(VolumeHooksWithTint 0 ""
+      ${_data}/volume_host.slang -e fragmentMain -e fragmentPlain -e classify
+      -m ${_data}/volume_hooks.slang -s IVolumeShaderHooks=Fade
       --tint ${SLANGKIT_TINT_EXECUTABLE})
     skc_test(UniformWithTint 0 ""
       ${_data}/fragment_host.slang -m ${_data}/good_hooks.slang -s IShaderHooks=Halve

@@ -2,8 +2,9 @@
 // SPDX-License-Identifier: BSD-3-Clause
 
 module slangkit_volume;
+__exported import slangkit_attributes;
 
-public static const int kVolumeInterfaceVersion = 1;
+public static const int kVolumeInterfaceVersion = 2;
 
 public static const uint kBlendComposite        = 0u;
 public static const uint kBlendMaximumIntensity = 1u;
@@ -64,6 +65,11 @@ public struct VolumeMarch
     public float averageMinimum    = -kFarAway;
     public float averageMaximum    = kFarAway;
     public float opaqueAlpha       = 0.99f;
+    public uint  volume            = 0u;
+    public float4x4 textureToWorld = float4x4(1.f, 0.f, 0.f, 0.f,
+                                              0.f, 1.f, 0.f, 0.f,
+                                              0.f, 0.f, 1.f, 0.f,
+                                              0.f, 0.f, 0.f, 1.f);
 };
 
 public struct VolumeResult
@@ -76,6 +82,21 @@ public struct VolumeResult
     public bool   visible         = false;
     public float  tVisible        = 0.f;
     public float3 texCoordVisible = float3(0.f);
+};
+
+public struct VolumeSample
+{
+    public uint   volume     = 0u;
+    public float3 texCoord   = float3(0.f);
+    public float3 position   = float3(0.f);
+    public float  t          = 0.f;
+    public float  step       = 0.f;
+    public uint   component  = 0u;
+    public float4 values     = float4(0.f);
+    public float  normalized = 0.f;
+    public float3 gradient   = float3(0.f);
+    public float3 color      = float3(0.f);
+    public float  opacity    = 0.f;
 };
 
 public interface IVolumeSampler
@@ -146,6 +167,28 @@ public interface IVolumeHooks
 
 public struct DefaultVolumeHooks : IVolumeHooks
 {
+};
+
+public interface IVolumeShaderHooks
+{
+    bool clip(VolumeSample s) { return true; }
+
+    void opacity(inout VolumeSample s) {}
+
+    void color(inout VolumeSample s) {}
+
+    void lit(inout VolumeSample s) {}
+
+    void output(inout VolumeResult r) {}
+};
+
+public struct DefaultVolumeShaderHooks : IVolumeShaderHooks
+{
+};
+
+public struct VolumeHookBlock<TH : IVolumeShaderHooks>
+{
+    public TH hooks;
 };
 
 public interface IOpacityExtremes
@@ -372,19 +415,53 @@ public float3 opacityGradient<S : IVolumeSampler, T : ITransferFunction>(
         opacityNear(sampler, tf, c, texCoord + dz, component) - opacityNear(sampler, tf, c, texCoord - dz, component));
 }
 
+public VolumeSample volumeSample(VolumeRay ray, VolumeMarch m, float t, float step)
+{
+    VolumeSample s = VolumeSample();
+    s.volume       = m.volume;
+    s.texCoord     = ray.origin + t * ray.direction;
+    s.position     = mul(m.textureToWorld, float4(s.texCoord, 1.f)).xyz;
+    s.t            = t;
+    s.step         = step;
+    s.component    = m.component;
+    return s;
+}
+
+public float4 classifyAt<S : IVolumeSampler, T : ITransferFunction, H : IVolumeHooks,
+                         U : IVolumeShaderHooks>(S sampler, T tf, H hooks, U user, VolumeSample s,
+                                                 S.Cursor c, float normalized,
+                                                 bool normalFromOpacity)
+{
+    s.normalized = clamp(normalized, 0.f, 1.f);
+    s.opacity    = tf.opacity(s.component, s.normalized);
+    user.opacity(s);
+    s.color = tf.color(s.component, s.normalized);
+    if (s.opacity > 0.f) {
+        bool   shades = hooks.shades();
+        float3 normal = float3(0.f);
+        if (shades && normalFromOpacity) {
+            normal = opacityGradient(sampler, tf, c, s.texCoord, s.component);
+        } else if (shades) {
+            s.gradient = sampler.gradient(c, s.texCoord, s.component);
+            normal     = s.gradient;
+        }
+        user.color(s);
+        if (shades)
+            s.color = hooks.shade(s.color, s.texCoord, normal);
+        user.lit(s);
+    }
+    return float4(s.color, s.opacity);
+}
+
 public float4 classifyAt<S : IVolumeSampler, T : ITransferFunction, H : IVolumeHooks>(
     S sampler, T tf, H hooks, S.Cursor c, float3 texCoord, uint component, float normalized,
     bool normalFromOpacity)
 {
-    float  value   = clamp(normalized, 0.f, 1.f);
-    float  opacity = tf.opacity(component, value);
-    float3 color   = tf.color(component, value);
-    if (hooks.shades() && opacity > 0.f) {
-        float3 gradient = normalFromOpacity ? opacityGradient(sampler, tf, c, texCoord, component)
-                                            : sampler.gradient(c, texCoord, component);
-        color = hooks.shade(color, texCoord, gradient);
-    }
-    return float4(color, opacity);
+    VolumeSample s = VolumeSample();
+    s.texCoord     = texCoord;
+    s.component    = component;
+    return classifyAt(sampler, tf, hooks, DefaultVolumeShaderHooks(), s, c, normalized,
+                      normalFromOpacity);
 }
 
 public bool cellCanMove<T : ITransferFunction>(T tf, uint component, float2 range, bool maximum,
@@ -449,9 +526,9 @@ int isoIntervalOf<H : IVolumeHooks>(H hooks, float value)
     return index;
 }
 
-public VolumeResult marchVolume<S : IVolumeSampler, T : ITransferFunction, M : IMacrocells,
-                                H : IVolumeHooks>(S sampler, T tf, M cells, H hooks, VolumeRay ray,
-                                                  VolumeMarch m)
+VolumeResult marchSamples<S : IVolumeSampler, T : ITransferFunction, M : IMacrocells,
+                          H : IVolumeHooks, U : IVolumeShaderHooks>(
+    S sampler, T tf, M cells, H hooks, U user, VolumeRay ray, VolumeMarch m)
 {
     VolumeResult r = VolumeResult();
     if (ray.tNear >= ray.tFar)
@@ -523,10 +600,17 @@ public VolumeResult marchVolume<S : IVolumeSampler, T : ITransferFunction, M : I
             t += step;
             continue;
         }
+        VolumeSample s = volumeSample(ray, m, t, step);
+        if (!user.clip(s)) {
+            t += step;
+            continue;
+        }
 
         float4 values     = sampler.sample(c);
         float  scalar     = values[component];
         float  normalized = tf.normalize(component, scalar);
+        s.values          = values;
+        s.normalized      = normalized;
 
         if (isosurface) {
             if (!isoSeen) {
@@ -548,9 +632,10 @@ public VolumeResult marchVolume<S : IVolumeSampler, T : ITransferFunction, M : I
                 }
                 isoInterval = interval;
                 if (crossed) {
-                    float4 s = classifyAt(sampler, tf, hooks, c, texCoord, component,
-                                          tf.normalize(component, crossing), m.normalFromOpacity);
-                    compositeFrontToBack(color, alpha, s.rgb, s.a);
+                    float4 surface = classifyAt(sampler, tf, hooks, user, s, c,
+                                                tf.normalize(component, crossing),
+                                                m.normalFromOpacity);
+                    compositeFrontToBack(color, alpha, surface.rgb, surface.a);
                 }
             }
             t += step;
@@ -573,7 +658,9 @@ public VolumeResult marchVolume<S : IVolumeSampler, T : ITransferFunction, M : I
             continue;
         }
 
-        float  opacity  = tf.opacity(component, normalized);
+        s.opacity = tf.opacity(component, normalized);
+        user.opacity(s);
+        float  opacity  = s.opacity;
         float3 gradient = float3(0.f);
         if (opacity > 0.f) {
             if (shades || gradientOpacity)
@@ -584,13 +671,18 @@ public VolumeResult marchVolume<S : IVolumeSampler, T : ITransferFunction, M : I
             opacity = clamp(opacity, 0.f, 1.f);
         }
         if (opacity > 0.f) {
-            float3 sampleColor = tf.color(component, normalized);
+            s.gradient = gradient;
+            s.opacity  = opacity;
+            s.color    = tf.color(component, normalized);
+            user.color(s);
             if (shades) {
                 float3 normal = m.normalFromOpacity
                     ? opacityGradient(sampler, tf, c, texCoord, component)
                     : gradient;
-                sampleColor = hooks.shade(sampleColor, texCoord, normal);
+                s.color = hooks.shade(s.color, texCoord, normal);
             }
+            user.lit(s);
+            float3 sampleColor = s.color;
             if (!r.hit) {
                 r.hit         = true;
                 r.tHit        = t;
@@ -629,6 +721,23 @@ public VolumeResult marchVolume<S : IVolumeSampler, T : ITransferFunction, M : I
     r.color   = float4(min(color, float3(1.f)), min(alpha, 1.f));
     r.covered = alpha > 0.f || r.hit;
     return r;
+}
+
+public VolumeResult marchVolume<S : IVolumeSampler, T : ITransferFunction, M : IMacrocells,
+                                H : IVolumeHooks, U : IVolumeShaderHooks>(
+    S sampler, T tf, M cells, H hooks, U user, VolumeRay ray, VolumeMarch m)
+{
+    VolumeResult r = marchSamples(sampler, tf, cells, hooks, user, ray, m);
+    if (r.covered)
+        user.output(r);
+    return r;
+}
+
+public VolumeResult marchVolume<S : IVolumeSampler, T : ITransferFunction, M : IMacrocells,
+                                H : IVolumeHooks>(S sampler, T tf, M cells, H hooks, VolumeRay ray,
+                                                  VolumeMarch m)
+{
+    return marchVolume(sampler, tf, cells, hooks, DefaultVolumeShaderHooks(), ray, m);
 }
 
 public float2 classifyCell<E : IOpacityExtremes>(E table, uint function, uint tableSize,
