@@ -17,6 +17,7 @@ public struct VertexContext
     public uint     pointId     = 0u;
     public uint     cellId      = 0u;
     public uint     primitiveId = 0u;
+    public uint     instanceId  = 0u; // the draw's instance (instanced draws), else 0
     public float4x4 modelToClip = float4x4(1.f, 0.f, 0.f, 0.f,
                                            0.f, 1.f, 0.f, 0.f,
                                            0.f, 0.f, 1.f, 0.f,
@@ -43,7 +44,18 @@ public struct FragmentContext
     public float4 fragCoord     = float4(0.f);
     public uint   primitiveId   = 0u;
     public uint   cellId        = 0u;
+    public uint   instanceId    = 0u; // the draw's instance (instanced draws), else 0
     public bool   frontFacing   = true;
+    // The fragment's point in model coordinates, the model-to-clip transform and the
+    // viewport's size in pixels: what a hook needs to evaluate a field at the point and
+    // project directions to the screen without derivatives (which are unsafe after a
+    // clipping discard).
+    public float3   positionMC  = float3(0.f);
+    public float4x4 modelToClip = float4x4(1.f, 0.f, 0.f, 0.f,
+                                           0.f, 1.f, 0.f, 0.f,
+                                           0.f, 0.f, 1.f, 0.f,
+                                           0.f, 0.f, 0.f, 1.f);
+    public float2   viewport    = float2(1.f);
 };
 
 public interface IShaderHooks
