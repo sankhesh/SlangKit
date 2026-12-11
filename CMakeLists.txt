@@ -9,7 +9,16 @@ set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_POSITION_INDEPENDENT_CODE ON)
+set(CMAKE_CXX_VISIBILITY_PRESET hidden)
+set(CMAKE_VISIBILITY_INLINES_HIDDEN ON)
 set(CMAKE_INSTALL_MESSAGE LAZY)
+
+if(WIN32 AND PROJECT_IS_TOP_LEVEL AND NOT CMAKE_RUNTIME_OUTPUT_DIRECTORY)
+  set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/bin")
+endif()
+
+# Bump when a released header changes the layout or signature of anything a consumer links against.
+set(SLANGKIT_ABI_VERSION 0)
 
 include(GNUInstallDirs)
 include(CMakePackageConfigHelpers)
@@ -30,26 +39,40 @@ if(SLANGKIT_USE_SLANG AND NOT EMSCRIPTEN)
 
   if(NOT Slang_FOUND)
     set(_SLANG_VER "2026.13.1")
-    if(APPLE AND CMAKE_SYSTEM_PROCESSOR MATCHES "arm64|aarch64")
-      set(_SLANG_ARCHIVE "slang-${_SLANG_VER}-macos-aarch64.zip")
-    elseif(APPLE)
-      set(_SLANG_ARCHIVE "slang-${_SLANG_VER}-macos-x86_64.zip")
+    set(_SLANG_SHA256_linux_aarch64   "74a3e562fdddb82c6d9aeda0730c854b76177ec49214c2c11a30e73fe65c22ef")
+    set(_SLANG_SHA256_linux_x86_64    "be60aa1883faf47965b6b22b272dc82086f85f6c65a55ede553fc937021b97a0")
+    set(_SLANG_SHA256_macos_aarch64   "311f40ff0a553eadeb541655d6763e8aa1986d9a4b8987454e188576ad5d24c1")
+    set(_SLANG_SHA256_macos_x86_64    "68402ee5c45e98cba8eb1652f25b262f3a0844f6c39a31816d10f2dd76e176a8")
+    set(_SLANG_SHA256_windows_aarch64 "d34469404f092b8ac9fd6b11fb6e1bd653ab03b9a8e5cbfb694707b3f08e7f75")
+    set(_SLANG_SHA256_windows_x86_64  "fa1c9bcab2cdcd3626f7a1e250dd35d606c1b84745b64627f1dd63fca3746a70")
+
+    if(APPLE)
+      set(_SLANG_OS "macos")
     elseif(WIN32)
-      set(_SLANG_ARCHIVE "slang-${_SLANG_VER}-windows-x86_64.zip")
+      set(_SLANG_OS "windows")
     else()
-      set(_SLANG_ARCHIVE "slang-${_SLANG_VER}-linux-x86_64.zip")
+      set(_SLANG_OS "linux")
     endif()
+    if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(arm64|aarch64|ARM64)$")
+      set(_SLANG_ARCH "aarch64")
+    else()
+      set(_SLANG_ARCH "x86_64")
+    endif()
+    set(_SLANG_ARCHIVE "slang-${_SLANG_VER}-${_SLANG_OS}-${_SLANG_ARCH}.zip")
 
     FetchContent_Declare(slang_dist
       URL "https://github.com/shader-slang/slang/releases/download/v${_SLANG_VER}/${_SLANG_ARCHIVE}"
+      URL_HASH "SHA256=${_SLANG_SHA256_${_SLANG_OS}_${_SLANG_ARCH}}"
       DOWNLOAD_EXTRACT_TIMESTAMP TRUE)
     FetchContent_MakeAvailable(slang_dist)
 
     set(_SLANG_INC "${slang_dist_SOURCE_DIR}/include")
+    set(_SLANG_IMPLIB "")
     if(APPLE)
       set(_SLANG_LIB "${slang_dist_SOURCE_DIR}/lib/libslang.dylib")
     elseif(WIN32)
       set(_SLANG_LIB "${slang_dist_SOURCE_DIR}/bin/slang.dll")
+      set(_SLANG_IMPLIB "${slang_dist_SOURCE_DIR}/lib/slang.lib")
     else()
       set(_SLANG_LIB "${slang_dist_SOURCE_DIR}/lib/libslang.so")
     endif()
@@ -59,6 +82,9 @@ if(SLANGKIT_USE_SLANG AND NOT EMSCRIPTEN)
       set_target_properties(Slang::Slang PROPERTIES
         IMPORTED_LOCATION             "${_SLANG_LIB}"
         INTERFACE_INCLUDE_DIRECTORIES "${_SLANG_INC}")
+      if(_SLANG_IMPLIB)
+        set_target_properties(Slang::Slang PROPERTIES IMPORTED_IMPLIB "${_SLANG_IMPLIB}")
+      endif()
       set(Slang_FOUND TRUE)
     endif()
   endif()
@@ -115,6 +141,18 @@ add_library(SlangKit SHARED
   SlangKitReproducer.cpp)
 
 add_library(SlangKit::SlangKit ALIAS SlangKit)
+
+set_target_properties(SlangKit PROPERTIES
+  VERSION   ${PROJECT_VERSION}
+  SOVERSION ${SLANGKIT_ABI_VERSION})
+
+if(WIN32 AND SLANGKIT_SLANG_ENABLED AND DEFINED slang_dist_SOURCE_DIR)
+  file(GLOB _SLANG_DLLS "${slang_dist_SOURCE_DIR}/bin/slang*.dll")
+  list(FILTER _SLANG_DLLS EXCLUDE REGEX "slang-(llvm|rt)")
+  add_custom_command(TARGET SlangKit POST_BUILD
+    COMMAND "${CMAKE_COMMAND}" -E copy_if_different ${_SLANG_DLLS} "$<TARGET_FILE_DIR:SlangKit>"
+    VERBATIM)
+endif()
 
 add_dependencies(SlangKit SlangKit_embed_shaders)
 
@@ -176,7 +214,12 @@ if(SLANGKIT_SLANG_ENABLED AND DEFINED slang_dist_SOURCE_DIR)
       PATTERN "pkgconfig" EXCLUDE
       PATTERN "slang-standard-module-*" EXCLUDE)
   endif()
+  install(FILES "${slang_dist_SOURCE_DIR}/LICENSE"
+    DESTINATION ${CMAKE_INSTALL_DATADIR}/SlangKit/licenses
+    RENAME Slang-LICENSE)
 endif()
+
+install(FILES LICENSE DESTINATION ${CMAKE_INSTALL_DATADIR}/SlangKit/licenses RENAME SlangKit-LICENSE)
 
 install(FILES
   "${_PUBLIC_INCLUDE_DIR}/SlangKit.h"
