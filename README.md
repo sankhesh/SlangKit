@@ -84,7 +84,12 @@ each and calls the user's hooks on a `VolumeSample`:
 `opacity()`, `color()` and `lit()` run on the samples of a composite march and
 on the crossings of an isosurface. A march that skips empty space leaves out the
 cells its transfer function empties before any hook runs, so `opacity()` cannot
-make those visible. `VolumeSample.gradient` is the scalar gradient when the
+make those visible. With `VolumeMarch.skipEmpty`, a maximum or minimum intensity
+projection steps over the cells that cannot move the value its ray is sure to
+reach; a `clip()` can hide the samples that value counts on, so leave
+`skipEmpty` off for a projection whose hooks clip. `color()` and `lit()` change
+the color only: what they write to `opacity` is not used.
+`VolumeSample.gradient` is the scalar gradient when the
 march computed one for lighting or for gradient opacity, and zero otherwise.
 
 A light reaches a lighting model as `LightSample.irradiance`, the

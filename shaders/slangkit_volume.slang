@@ -435,8 +435,9 @@ public float4 classifyAt<S : IVolumeSampler, T : ITransferFunction, H : IVolumeH
     s.normalized = clamp(normalized, 0.f, 1.f);
     s.opacity    = tf.opacity(s.component, s.normalized);
     user.opacity(s);
-    s.color = tf.color(s.component, s.normalized);
-    if (s.opacity > 0.f) {
+    float opacity = s.opacity;
+    s.color       = tf.color(s.component, s.normalized);
+    if (opacity > 0.f) {
         bool   shades = hooks.shades();
         float3 normal = float3(0.f);
         if (shades && normalFromOpacity) {
@@ -450,7 +451,7 @@ public float4 classifyAt<S : IVolumeSampler, T : ITransferFunction, H : IVolumeH
             s.color = hooks.shade(s.color, s.texCoord, normal);
         user.lit(s);
     }
-    return float4(s.color, s.opacity);
+    return float4(s.color, opacity);
 }
 
 public float4 classifyAt<S : IVolumeSampler, T : ITransferFunction, H : IVolumeHooks>(
