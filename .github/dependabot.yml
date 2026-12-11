@@ -1,0 +1,12 @@
+# Copyright 2026 Sankhesh Jhaveri
+# SPDX-License-Identifier: BSD-3-Clause
+
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ["*"]

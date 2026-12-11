@@ -1,0 +1,122 @@
+# Copyright 2026 Sankhesh Jhaveri
+# SPDX-License-Identifier: BSD-3-Clause
+
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  build:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Linux x86_64
+            os: ubuntu-24.04
+            cxxflags: -Wall -Wextra -Werror
+          - name: Linux aarch64
+            os: ubuntu-24.04-arm
+            cxxflags: -Wall -Wextra -Werror
+          - name: macOS arm64
+            os: macos-15
+            cxxflags: -Wall -Wextra -Werror
+          - name: macOS x86_64
+            os: macos-15-intel
+            cxxflags: -Wall -Wextra -Werror
+          - name: Windows x86_64
+            os: windows-2025
+            cxxflags: ""
+          - name: Windows arm64
+            os: windows-11-arm
+            cxxflags: ""
+    env:
+      CXXFLAGS: ${{ matrix.cxxflags }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Choose an install prefix
+        id: prefix
+        run: echo "path=$(cygpath -m "$PWD" 2>/dev/null || pwd)/_install" >> "$GITHUB_OUTPUT"
+
+      - name: Configure
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+
+      - name: Build
+        run: cmake --build build --config Release --parallel
+
+      - name: Test
+        run: ctest --test-dir build -C Release --output-on-failure
+
+      - name: Install
+        run: cmake --install build --config Release --prefix "${{ steps.prefix.outputs.path }}"
+
+      - name: Put the installed runtime on PATH
+        if: runner.os == 'Windows'
+        run: echo "${{ steps.prefix.outputs.path }}/bin" >> "$GITHUB_PATH"
+
+      - name: Build and run a consumer against the installed package
+        run: |
+          cmake -S tests/package -B build-package -DCMAKE_BUILD_TYPE=Release \
+            "-DCMAKE_PREFIX_PATH=${{ steps.prefix.outputs.path }}"
+          cmake --build build-package --config Release
+          ctest --test-dir build-package -C Release --output-on-failure
+
+      - name: Run the installed skc
+        run: |
+          "${{ steps.prefix.outputs.path }}/bin/skc" tests/data/surface_host.slang --reflect --no-tint
+
+  without-slang:
+    name: Linux x86_64, no Slang
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      CXXFLAGS: -Wall -Wextra -Werror
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Configure
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DSLANGKIT_USE_SLANG=OFF
+      - name: Build
+        run: cmake --build build --parallel
+      - name: Test
+        run: ctest --test-dir build --output-on-failure
+
+  sanitizers:
+    name: Linux x86_64, ASan and UBSan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      CXX: clang++
+      CXXFLAGS: -fsanitize=address,undefined -fno-sanitize-recover=undefined -fno-omit-frame-pointer
+      UBSAN_OPTIONS: print_stacktrace=1
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Configure
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug
+      - name: Build
+        run: cmake --build build --parallel
+      - name: Test
+        run: ctest --test-dir build --output-on-failure

@@ -36,11 +36,13 @@ namespace slangkit {
 
 namespace {
 
+#ifdef SLANGKIT_USE_SLANG
 bool slangDisabledByEnv()
 {
   const char* disable = std::getenv("SLANGKIT_DISABLE_SLANG");
   return disable && disable[0] == '1';
 }
+#endif
 
 Artifact failure(Target target, std::string message)
 {
