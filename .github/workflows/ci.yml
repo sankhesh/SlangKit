@@ -151,3 +151,22 @@ jobs:
         run: cmake --build build --parallel
       - name: Test
         run: ctest --test-dir build --output-on-failure
+
+  fuzz:
+    name: Linux x86_64, fuzz the file readers
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      CXX: clang++
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Configure
+        run: >-
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=RelWithDebInfo
+          -DSLANGKIT_BUILD_FUZZERS=ON -DSLANGKIT_FUZZ_SECONDS=60
+      - name: Build
+        run: cmake --build build --parallel
+      - name: Fuzz each reader for a minute
+        run: ctest --test-dir build -R Fuzz --output-on-failure

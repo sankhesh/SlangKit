@@ -43,7 +43,8 @@ instructions; this page lists what a review should catch.
   entries are ignored.
 - The disk cache reader and the reproducer bundle reader parse files that may
   be truncated or corrupt. They must fail cleanly, without reading out of
-  bounds.
+  bounds. `tests/fuzz` has a libFuzzer target for each; a new reader needs
+  one too.
 - Diagnostics are returned in the `Artifact`. The library does not print.
 - The build without Slang (`SLANGKIT_USE_SLANG=OFF`) and the
   `SLANGKIT_DISABLE_SLANG=1` path must keep working: precompiled programs are

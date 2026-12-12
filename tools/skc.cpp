@@ -11,7 +11,7 @@
 #include <exception>
 #include <filesystem>
 #include <fstream>
-#include <functional>
+#include <random>
 #include <set>
 #include <sstream>
 #include <string>
@@ -163,21 +163,45 @@ std::string shellQuote(const std::string& text)
 #endif
 }
 
+std::filesystem::path privateDirectory()
+{
+  namespace fs = std::filesystem;
+  std::random_device random;
+  for (int attempt = 0; attempt < 16; ++attempt)
+  {
+    std::ostringstream name;
+    name << "skc-" << std::hex << random() << random();
+    const fs::path dir = fs::temp_directory_path() / name.str();
+    std::error_code ec;
+    if (fs::create_directory(dir, ec) && !ec)
+    {
+      fs::permissions(dir, fs::perms::owner_all, ec);
+      return dir;
+    }
+  }
+  return {};
+}
+
 bool validateWithTint(const std::string& tint, const std::string& wgsl, std::string input)
 {
   namespace fs = std::filesystem;
-  const std::string stem = "skc-" + std::to_string(std::hash<std::string>{}(wgsl));
+  const fs::path dir = privateDirectory();
+  if (dir.empty())
+  {
+    std::fprintf(stderr, "skc: cannot create a temporary directory\n");
+    return false;
+  }
   const bool temporary = input.empty();
   if (temporary)
   {
-    input = (fs::temp_directory_path() / (stem + ".wgsl")).string();
+    input = (dir / "program.wgsl").string();
     if (!writeOutput(input, wgsl))
     {
       std::fprintf(stderr, "skc: cannot write %s\n", input.c_str());
       return false;
     }
   }
-  const fs::path output = fs::temp_directory_path() / (stem + ".out.wgsl");
+  const fs::path output = dir / "validated.wgsl";
   const std::string command =
     shellQuote(tint) + " --format wgsl " + shellQuote(input) + " -o " + shellQuote(output.string());
   int status = std::system(command.c_str()); // NOLINT(bugprone-command-processor)
@@ -185,14 +209,15 @@ bool validateWithTint(const std::string& tint, const std::string& wgsl, std::str
   status = WIFEXITED(status) ? WEXITSTATUS(status) : 1;
 #endif
   std::error_code ec;
-  fs::remove(output, ec);
   if (status != 0)
   {
+    fs::remove(output, ec);
+    if (!temporary)
+      fs::remove(dir, ec);
     std::fprintf(stderr, "skc: tint rejected the WGSL in %s\n", input.c_str());
     return false;
   }
-  if (temporary)
-    fs::remove(input, ec);
+  fs::remove_all(dir, ec);
   return true;
 }
 

@@ -60,3 +60,6 @@ reads back:
   [RELEASING.md](RELEASING.md).
 - GitHub Actions are pinned by commit, and Dependabot proposes their updates.
 - CodeQL analyzes the C++ sources and the workflows on every pull request.
+- CI fuzzes the disk cache reader and the reproducer bundle reader with
+  libFuzzer under AddressSanitizer and UndefinedBehaviorSanitizer.
+- OpenSSF Scorecard checks the repository's settings and workflows weekly.

@@ -555,7 +555,8 @@ bool deserialize(const std::string& data, const std::string& key, Artifact& a)
     if (code.size() % sizeof(uint32_t) != 0)
       return false;
     a.spirv.resize(code.size() / sizeof(uint32_t));
-    std::memcpy(a.spirv.data(), code.data(), code.size());
+    if (!code.empty())
+      std::memcpy(a.spirv.data(), code.data(), code.size());
   }
   uint64_t count = r.u64();
   for (uint64_t i = 0; r.ok && i < count; ++i)
@@ -612,6 +613,27 @@ void appendDiagnostics(std::string& out, slang::IBlob* blob)
 #endif
 
 }
+
+#if defined(SLANGKIT_FUZZING) && defined(SLANGKIT_USE_SLANG)
+SLANGKIT_EXPORT void fuzzCacheReader(const std::string& data)
+{
+  const std::string key = "key";
+  Artifact raw;
+  deserialize(data, key, raw);
+
+  std::string framed(kCacheMagic);
+  putStr(framed, key);
+  framed += data;
+  Artifact first;
+  if (!deserialize(framed, key, first))
+    return;
+  Artifact second;
+  if (!deserialize(serialize(key, first), key, second) || second.wgsl != first.wgsl ||
+    second.spirv != first.spirv || second.bindings.size() != first.bindings.size() ||
+    second.diagnostics != first.diagnostics)
+    std::abort();
+}
+#endif
 
 struct Compiler::SlangState
 {
@@ -1016,7 +1038,8 @@ struct Compiler::SlangState
     else
     {
       a.spirv.resize(code->getBufferSize() / sizeof(uint32_t));
-      std::memcpy(a.spirv.data(), data, a.spirv.size() * sizeof(uint32_t));
+      if (!a.spirv.empty())
+        std::memcpy(a.spirv.data(), data, a.spirv.size() * sizeof(uint32_t));
     }
     return a;
   }
