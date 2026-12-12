@@ -40,10 +40,11 @@ jobs:
             os: ubuntu-24.04
           - id: linux-aarch64
             os: ubuntu-24.04-arm
+          # A wheel tagged for macOS 26 cannot be installed for testing on an older runner.
           - id: macos-arm64
-            os: macos-15
+            os: macos-26
           - id: macos-x86_64
-            os: macos-15-intel
+            os: macos-26-intel
           - id: windows-x86_64
             os: windows-2025
           - id: windows-arm64
