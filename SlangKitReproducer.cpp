@@ -8,14 +8,17 @@
 #include <fstream>
 #include <sstream>
 
-namespace slangkit {
+namespace slangkit
+{
 
-namespace {
+namespace
+{
 
 uint64_t hash(const std::string& s)
 {
   uint64_t h = 1469598103934665603ull;
-  for (unsigned char c : s) {
+  for (unsigned char c : s)
+  {
     h ^= c;
     h *= 1099511628211ull;
   }
@@ -70,7 +73,8 @@ std::string optionsText(const Reproducer& r)
 std::string reproducerName(const Reproducer& reproducer)
 {
   std::string name = reproducer.options.label;
-  if (name.empty()) {
+  if (name.empty())
+  {
     std::string all = optionsText(reproducer) + '\0' + reproducer.source;
     for (const std::string& m : reproducer.programModules)
       all += '\0' + m;
@@ -89,7 +93,7 @@ bool writeReproducer(
   const std::string& directory, const Reproducer& reproducer, const Artifact& artifact)
 {
   const std::filesystem::path dir(directory);
-  std::error_code             ec;
+  std::error_code ec;
   std::filesystem::remove_all(dir, ec);
   std::filesystem::create_directories(dir, ec);
   if (ec)
@@ -114,17 +118,19 @@ bool writeReproducer(
 bool readReproducer(const std::string& directory, Reproducer& reproducer, std::string& error)
 {
   const std::filesystem::path dir(directory);
-  std::string                 options;
-  if (!readFile(dir / "options.txt", options)) {
+  std::string options;
+  if (!readFile(dir / "options.txt", options))
+  {
     error = "no options.txt in " + directory;
     return false;
   }
   reproducer = Reproducer();
   std::istringstream lines(options);
-  std::string        line;
-  while (std::getline(lines, line)) {
-    const size_t      space = line.find(' ');
-    const std::string key   = line.substr(0, space);
+  std::string line;
+  while (std::getline(lines, line))
+  {
+    const size_t space = line.find(' ');
+    const std::string key = line.substr(0, space);
     const std::string value = space == std::string::npos ? std::string() : line.substr(space + 1);
     if (key == "label")
       reproducer.options.label = value;
@@ -138,22 +144,26 @@ bool readReproducer(const std::string& directory, Reproducer& reproducer, std::s
       reproducer.options.specializations.push_back(splitPair(value));
     else if (key == "search-path")
       reproducer.options.searchPaths.push_back(value);
-    else if (!key.empty()) {
+    else if (!key.empty())
+    {
       error = "unknown option '" + key + "' in " + (dir / "options.txt").string();
       return false;
     }
   }
-  if (!readFile(dir / "program.slang", reproducer.source)) {
+  if (!readFile(dir / "program.slang", reproducer.source))
+  {
     error = "no program.slang in " + directory;
     return false;
   }
-  for (size_t i = 0;; ++i) {
+  for (size_t i = 0;; ++i)
+  {
     std::string module;
     if (!readFile(dir / ("program-module" + std::to_string(i) + ".slang"), module))
       break;
     reproducer.programModules.push_back(std::move(module));
   }
-  for (size_t i = 0;; ++i) {
+  for (size_t i = 0;; ++i)
+  {
     std::string module;
     if (!readFile(dir / ("module" + std::to_string(i) + ".slang"), module))
       break;

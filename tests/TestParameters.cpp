@@ -11,7 +11,8 @@
 #include <string>
 #include <vector>
 
-namespace {
+namespace
+{
 
 int g_failures = 0;
 
@@ -24,7 +25,7 @@ void check(bool ok, const char* what)
 
 std::string readSource(const std::string& path)
 {
-  std::ifstream     in(path, std::ios::binary);
+  std::ifstream in(path, std::ios::binary);
   std::stringstream ss;
   ss << in.rdbuf();
   return ss.str();
@@ -123,25 +124,27 @@ void testPack(slangkit::Compiler& compiler)
   using slangkit::PackStatus;
   using slangkit::ScalarType;
   const slangkit::BindingPlan plan = planFor(compiler, kShapes);
-  if (plan.blocks.size() != 1) {
+  if (plan.blocks.size() != 1)
+  {
     check(false, "the shapes program has one uniform block");
     return;
   }
   const auto& block = plan.blocks[0];
-  auto        bytes = slangkit::blockBytes(block);
+  auto bytes = slangkit::blockBytes(block);
   check(bytes.size() == block.sizeBytes && bytes.size() % 16 == 0 &&
       std::all_of(bytes.begin(), bytes.end(), [](uint8_t b) { return b == 0; }),
     "block bytes start zeroed at the padded size");
 
-  const auto* f   = slangkit::findField(block, "f");
+  const auto* f = slangkit::findField(block, "f");
   const auto* m22 = slangkit::findField(block, "m22");
   const auto* m33 = slangkit::findField(block, "m33");
-  const auto* a3  = slangkit::findField(block, "a3");
-  const auto* v3  = slangkit::findField(block, "v3");
-  const auto* v4  = slangkit::findField(block, "v4");
-  const auto* i2  = slangkit::findField(block, "i2");
+  const auto* a3 = slangkit::findField(block, "a3");
+  const auto* v3 = slangkit::findField(block, "v3");
+  const auto* v4 = slangkit::findField(block, "v4");
+  const auto* i2 = slangkit::findField(block, "i2");
   const auto* items = slangkit::findField(block, "items");
-  if (!f || !m22 || !m33 || !a3 || !v3 || !v4 || !i2 || !items) {
+  if (!f || !m22 || !m33 || !a3 || !v3 || !v4 || !i2 || !items)
+  {
     check(false, "the shapes program reflects every field");
     return;
   }
@@ -153,31 +156,31 @@ void testPack(slangkit::Compiler& compiler)
     "a scalar lands at its offset");
 
   const float m2[] = { 1, 2, 3, 4 };
-  check(slangkit::pack(*m22, HostValue{ ScalarType::Float32, 2, 2, m2 }, bytes) ==
-        PackStatus::Packed &&
+  check(
+    slangkit::pack(*m22, HostValue{ ScalarType::Float32, 2, 2, m2 }, bytes) == PackStatus::Packed &&
       at(bytes, m22->offset, 32) == asBytes({ 1, 2, 0, 0, 3, 4, 0, 0 }),
     "float2x2 columns are 16 bytes apart");
 
   const float m3[] = { 1, 2, 3, 4, 5, 6, 7, 8, 9 };
-  check(slangkit::pack(*m33, HostValue{ ScalarType::Float32, 3, 3, m3 }, bytes) ==
-        PackStatus::Packed &&
+  check(
+    slangkit::pack(*m33, HostValue{ ScalarType::Float32, 3, 3, m3 }, bytes) == PackStatus::Packed &&
       at(bytes, m33->offset, 48) == asBytes({ 1, 2, 3, 0, 4, 5, 6, 0, 7, 8, 9, 0 }),
     "float3x3 columns are padded to 16 bytes");
 
   const float two[] = { 1, 2, 3, 4, 5, 6 };
-  check(slangkit::pack(*a3, HostValue{ ScalarType::Float32, 3, 2, two }, bytes) ==
-        PackStatus::Packed &&
+  check(
+    slangkit::pack(*a3, HostValue{ ScalarType::Float32, 3, 2, two }, bytes) == PackStatus::Packed &&
       at(bytes, a3->offset, 64) == asBytes({ 1, 2, 3, 0, 4, 5, 6, 0, 0, 0, 0, 0, 0, 0, 0, 0 }),
     "a shorter array fills its first elements and leaves the rest zero");
 
   const float rgb[] = { 0.1f, 0.2f, 0.3f };
-  check(slangkit::pack(*v4, HostValue{ ScalarType::Float32, 3, 1, rgb }, bytes) ==
-        PackStatus::Packed &&
+  check(
+    slangkit::pack(*v4, HostValue{ ScalarType::Float32, 3, 1, rgb }, bytes) == PackStatus::Packed &&
       at(bytes, v4->offset, 16) == asBytes({ 0.1f, 0.2f, 0.3f, 0 }),
     "a narrower vector fills the first components");
 
   const float rgba[] = { 1, 1, 1, 1 };
-  const auto  before = bytes;
+  const auto before = bytes;
   check(slangkit::pack(*v3, HostValue{ ScalarType::Float32, 4, 1, rgba }, bytes) ==
         PackStatus::ShapeMismatch &&
       slangkit::pack(*m22, HostValue{ ScalarType::Float32, 2, 3, m3 }, bytes) ==
@@ -186,8 +189,8 @@ void testPack(slangkit::Compiler& compiler)
     "a value wider or longer than its field is refused untouched");
 
   const int ints[] = { 7, -8 };
-  check(slangkit::pack(*i2, HostValue{ ScalarType::Int32, 2, 1, ints }, bytes) ==
-        PackStatus::Packed &&
+  check(
+    slangkit::pack(*i2, HostValue{ ScalarType::Int32, 2, 1, ints }, bytes) == PackStatus::Packed &&
       slangkit::pack(*i2, HostValue{ ScalarType::Float32, 2, 1, rgb }, bytes) ==
         PackStatus::ScalarMismatch &&
       slangkit::pack(*f, HostValue{ ScalarType::Int32, 1, 1, ints }, bytes) ==
@@ -227,16 +230,18 @@ bool contains(const std::string& text, const std::string& part)
 void testSchema(slangkit::Compiler& compiler)
 {
   slangkit::CompileOptions o;
-  o.modules         = { kRampHooks };
+  o.modules = { kRampHooks };
   o.specializations = { { "IShaderHooks", "Ramp" } };
   slangkit::Artifact a =
     compiler.compileSource(readSource(SLANGKIT_SOURCE_DIR "/tests/data/surface_host.slang"), {}, o);
   if (!a)
     std::printf("%s", a.diagnostics.c_str());
-  const std::string schema = slangkit::parameterSchema(slangkit::planBindings(
-    a, [](const slangkit::ReflectedBinding& b) { return b.group == 0; }));
-  check(contains(schema, R"("name": "hooks.tint", "type": "float3", "scalar": "float", "width": 3, "runs": 1)") &&
-      contains(schema, R"({"name": "Range", "arguments": ["0", "2"]}, {"name": "Label", "arguments": ["Tint"]})"),
+  const std::string schema = slangkit::parameterSchema(
+    slangkit::planBindings(a, [](const slangkit::ReflectedBinding& b) { return b.group == 0; }));
+  check(contains(schema,
+          R"("name": "hooks.tint", "type": "float3", "scalar": "float", "width": 3, "runs": 1)") &&
+      contains(schema,
+        R"({"name": "Range", "arguments": ["0", "2"]}, {"name": "Label", "arguments": ["Tint"]})"),
     "the schema lists fields with their shape and attributes");
   check(contains(schema, R"("field": "hooks.ramp", "kind": "texture", "dimension": "2d")") &&
       contains(schema, R"("field": "hooks.rampSampler", "kind": "sampler")") &&
@@ -245,8 +250,8 @@ void testSchema(slangkit::Compiler& compiler)
 
   slangkit::BindingPlan manual;
   manual.blocks.push_back({ "a\"b\\c\n", 0, 0, 16, {} });
-  check(contains(slangkit::parameterSchema(manual), R"("name": "a\"b\\c\u000a")"),
-    "names are escaped");
+  check(
+    contains(slangkit::parameterSchema(manual), R"("name": "a\"b\\c\u000a")"), "names are escaped");
   check(slangkit::parameterSchema(slangkit::BindingPlan()) ==
       "{\n  \"blocks\": [],\n  \"resources\": []\n}\n",
     "an empty plan has empty lists");
@@ -256,7 +261,8 @@ void testSchema(slangkit::Compiler& compiler)
 
 int main()
 {
-  if (!slangkit::Compiler::slangAvailable()) {
+  if (!slangkit::Compiler::slangAvailable())
+  {
     std::printf("SKIP: Slang unavailable\n");
     return 0;
   }

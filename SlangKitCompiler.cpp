@@ -14,27 +14,29 @@
 #include <unordered_map>
 
 #ifdef SLANGKIT_USE_SLANG
-#  include <slang.h>
-#  include <slang-com-ptr.h>
-#  if __has_include(<slang-tag-version.h>)
-#    include <slang-tag-version.h>
-#  endif
-#  ifndef SLANG_TAG_VERSION
-#    define SLANG_TAG_VERSION "unknown"
-#  endif
+#include <slang-com-ptr.h>
+#include <slang.h>
+#if __has_include(<slang-tag-version.h>)
+#include <slang-tag-version.h>
+#endif
+#ifndef SLANG_TAG_VERSION
+#define SLANG_TAG_VERSION "unknown"
+#endif
 
-#  include <cstring>
-#  include <filesystem>
-#  include <fstream>
-#  include <regex>
-#  include <sstream>
+#include <cstring>
+#include <filesystem>
+#include <fstream>
+#include <regex>
+#include <sstream>
 #endif
 
 #include "SlangKitSources.h"
 
-namespace slangkit {
+namespace slangkit
+{
 
-namespace {
+namespace
+{
 
 #ifdef SLANGKIT_USE_SLANG
 bool slangDisabledByEnv()
@@ -47,14 +49,13 @@ bool slangDisabledByEnv()
 Artifact failure(Target target, std::string message)
 {
   Artifact a;
-  a.target      = target;
+  a.target = target;
   a.diagnostics = std::move(message);
   return a;
 }
 
-const char* const kLibraryModules[] = { "slangkit_attributes", "slangkit_core",
-  "slangkit_shading", "slangkit_hooks", "slangkit_surface", "slangkit_volume",
-  "slangkit_intersect" };
+const char* const kLibraryModules[] = { "slangkit_attributes", "slangkit_core", "slangkit_shading",
+  "slangkit_hooks", "slangkit_surface", "slangkit_volume", "slangkit_intersect" };
 
 #ifdef SLANGKIT_USE_SLANG
 
@@ -66,10 +67,11 @@ std::mutex& globalSessionMutex()
 
 slang::IGlobalSession* globalSession()
 {
-  static slang::IGlobalSession* session   = nullptr;
-  static bool                   attempted = false;
+  static slang::IGlobalSession* session = nullptr;
+  static bool attempted = false;
   std::lock_guard<std::mutex> lock(globalSessionMutex());
-  if (!attempted) {
+  if (!attempted)
+  {
     attempted = true;
     if (SLANG_FAILED(slang::createGlobalSession(&session)))
       session = nullptr;
@@ -79,29 +81,32 @@ slang::IGlobalSession* globalSession()
 
 BindingKind bindingKind(slang::TypeLayoutReflection* type)
 {
-  switch (type->getKind()) {
-  case slang::TypeReflection::Kind::ConstantBuffer:
-    return BindingKind::UniformBuffer;
-  case slang::TypeReflection::Kind::SamplerState:
-    return BindingKind::Sampler;
-  case slang::TypeReflection::Kind::Resource: {
-    const unsigned shape    = type->getResourceShape() & SLANG_RESOURCE_BASE_SHAPE_MASK;
-    const bool     readOnly = type->getResourceAccess() == SLANG_RESOURCE_ACCESS_READ;
-    switch (shape) {
-    case SLANG_STRUCTURED_BUFFER:
-    case SLANG_BYTE_ADDRESS_BUFFER:
-      return readOnly ? BindingKind::ReadOnlyStorageBuffer : BindingKind::StorageBuffer;
-    case SLANG_TEXTURE_1D:
-    case SLANG_TEXTURE_2D:
-    case SLANG_TEXTURE_3D:
-    case SLANG_TEXTURE_CUBE:
-      return readOnly ? BindingKind::SampledTexture : BindingKind::StorageTexture;
+  switch (type->getKind())
+  {
+    case slang::TypeReflection::Kind::ConstantBuffer:
+      return BindingKind::UniformBuffer;
+    case slang::TypeReflection::Kind::SamplerState:
+      return BindingKind::Sampler;
+    case slang::TypeReflection::Kind::Resource:
+    {
+      const unsigned shape = type->getResourceShape() & SLANG_RESOURCE_BASE_SHAPE_MASK;
+      const bool readOnly = type->getResourceAccess() == SLANG_RESOURCE_ACCESS_READ;
+      switch (shape)
+      {
+        case SLANG_STRUCTURED_BUFFER:
+        case SLANG_BYTE_ADDRESS_BUFFER:
+          return readOnly ? BindingKind::ReadOnlyStorageBuffer : BindingKind::StorageBuffer;
+        case SLANG_TEXTURE_1D:
+        case SLANG_TEXTURE_2D:
+        case SLANG_TEXTURE_3D:
+        case SLANG_TEXTURE_CUBE:
+          return readOnly ? BindingKind::SampledTexture : BindingKind::StorageTexture;
+        default:
+          return BindingKind::Other;
+      }
+    }
     default:
       return BindingKind::Other;
-    }
-  }
-  default:
-    return BindingKind::Other;
   }
 }
 
@@ -110,23 +115,24 @@ TextureDimension textureDimension(slang::TypeLayoutReflection* type)
   if (type->getKind() != slang::TypeReflection::Kind::Resource)
     return TextureDimension::None;
   const unsigned shape = type->getResourceShape();
-  const bool     array = (shape & SLANG_TEXTURE_ARRAY_FLAG) != 0;
-  switch (shape & SLANG_RESOURCE_BASE_SHAPE_MASK) {
-  case SLANG_TEXTURE_1D:
-    return TextureDimension::D1;
-  case SLANG_TEXTURE_2D:
-    return array ? TextureDimension::D2Array : TextureDimension::D2;
-  case SLANG_TEXTURE_3D:
-    return TextureDimension::D3;
-  case SLANG_TEXTURE_CUBE:
-    return array ? TextureDimension::CubeArray : TextureDimension::Cube;
-  default:
-    return TextureDimension::None;
+  const bool array = (shape & SLANG_TEXTURE_ARRAY_FLAG) != 0;
+  switch (shape & SLANG_RESOURCE_BASE_SHAPE_MASK)
+  {
+    case SLANG_TEXTURE_1D:
+      return TextureDimension::D1;
+    case SLANG_TEXTURE_2D:
+      return array ? TextureDimension::D2Array : TextureDimension::D2;
+    case SLANG_TEXTURE_3D:
+      return TextureDimension::D3;
+    case SLANG_TEXTURE_CUBE:
+      return array ? TextureDimension::CubeArray : TextureDimension::Cube;
+    default:
+      return TextureDimension::None;
   }
 }
 
-constexpr SlangParameterCategory kSlot     = SLANG_PARAMETER_CATEGORY_DESCRIPTOR_TABLE_SLOT;
-constexpr SlangParameterCategory kUniform  = SLANG_PARAMETER_CATEGORY_UNIFORM;
+constexpr SlangParameterCategory kSlot = SLANG_PARAMETER_CATEGORY_DESCRIPTOR_TABLE_SLOT;
+constexpr SlangParameterCategory kUniform = SLANG_PARAMETER_CATEGORY_UNIFORM;
 constexpr SlangParameterCategory kSubSpace = SLANG_PARAMETER_CATEGORY_SUB_ELEMENT_REGISTER_SPACE;
 
 std::string joinPath(const std::string& prefix, slang::VariableLayoutReflection* v)
@@ -139,19 +145,20 @@ std::string joinPath(const std::string& prefix, slang::VariableLayoutReflection*
 
 const char* scalarName(slang::TypeReflection::ScalarType scalar)
 {
-  switch (scalar) {
-  case slang::TypeReflection::ScalarType::Bool:
-    return "bool";
-  case slang::TypeReflection::ScalarType::Int32:
-    return "int";
-  case slang::TypeReflection::ScalarType::UInt32:
-    return "uint";
-  case slang::TypeReflection::ScalarType::Float16:
-    return "half";
-  case slang::TypeReflection::ScalarType::Float32:
-    return "float";
-  default:
-    return "";
+  switch (scalar)
+  {
+    case slang::TypeReflection::ScalarType::Bool:
+      return "bool";
+    case slang::TypeReflection::ScalarType::Int32:
+      return "int";
+    case slang::TypeReflection::ScalarType::UInt32:
+      return "uint";
+    case slang::TypeReflection::ScalarType::Float16:
+      return "half";
+    case slang::TypeReflection::ScalarType::Float32:
+      return "float";
+    default:
+      return "";
   }
 }
 
@@ -159,79 +166,85 @@ std::string typeName(slang::TypeReflection* type)
 {
   if (!type)
     return {};
-  switch (type->getKind()) {
-  case slang::TypeReflection::Kind::Scalar:
-    return scalarName(type->getScalarType());
-  case slang::TypeReflection::Kind::Vector:
-    return std::string(scalarName(type->getScalarType())) +
-      std::to_string(type->getElementCount());
-  case slang::TypeReflection::Kind::Matrix:
-    return std::string(scalarName(type->getScalarType())) +
-      std::to_string(type->getRowCount()) + "x" + std::to_string(type->getColumnCount());
-  case slang::TypeReflection::Kind::Array:
-    return typeName(type->getElementType()) + "[" + std::to_string(type->getElementCount()) + "]";
-  default:
-    return type->getName() ? type->getName() : "";
+  switch (type->getKind())
+  {
+    case slang::TypeReflection::Kind::Scalar:
+      return scalarName(type->getScalarType());
+    case slang::TypeReflection::Kind::Vector:
+      return std::string(scalarName(type->getScalarType())) +
+        std::to_string(type->getElementCount());
+    case slang::TypeReflection::Kind::Matrix:
+      return std::string(scalarName(type->getScalarType())) + std::to_string(type->getRowCount()) +
+        "x" + std::to_string(type->getColumnCount());
+    case slang::TypeReflection::Kind::Array:
+      return typeName(type->getElementType()) + "[" + std::to_string(type->getElementCount()) + "]";
+    default:
+      return type->getName() ? type->getName() : "";
   }
 }
 
 ScalarType scalarType(slang::TypeReflection::ScalarType scalar)
 {
-  switch (scalar) {
-  case slang::TypeReflection::ScalarType::Float32:
-    return ScalarType::Float32;
-  case slang::TypeReflection::ScalarType::Int32:
-    return ScalarType::Int32;
-  case slang::TypeReflection::ScalarType::UInt32:
-    return ScalarType::UInt32;
-  default:
-    return ScalarType::Unknown;
+  switch (scalar)
+  {
+    case slang::TypeReflection::ScalarType::Float32:
+      return ScalarType::Float32;
+    case slang::TypeReflection::ScalarType::Int32:
+      return ScalarType::Int32;
+    case slang::TypeReflection::ScalarType::UInt32:
+      return ScalarType::UInt32;
+    default:
+      return ScalarType::Unknown;
   }
 }
 
 void fieldShape(slang::TypeLayoutReflection* type, UniformField& field)
 {
-  uint64_t count         = 1;
+  uint64_t count = 1;
   uint64_t elementStride = 0;
-  if (type->getKind() == slang::TypeReflection::Kind::Array) {
-    count         = type->getElementCount();
+  if (type->getKind() == slang::TypeReflection::Kind::Array)
+  {
+    count = type->getElementCount();
     elementStride = type->getElementStride(kUniform);
-    type          = type->getElementTypeLayout();
+    type = type->getElementTypeLayout();
   }
   uint32_t width = 0;
-  uint32_t runs  = 0;
-  switch (type->getKind()) {
-  case slang::TypeReflection::Kind::Scalar:
-    width = 1;
-    runs  = 1;
-    break;
-  case slang::TypeReflection::Kind::Vector:
-    width = static_cast<uint32_t>(type->getElementCount());
-    runs  = 1;
-    break;
-  case slang::TypeReflection::Kind::Matrix: {
-    const bool rowMajor = type->getMatrixLayoutMode() == SLANG_MATRIX_LAYOUT_ROW_MAJOR;
-    width = rowMajor ? type->getColumnCount() : type->getRowCount();
-    runs  = rowMajor ? type->getRowCount() : type->getColumnCount();
-    break;
-  }
-  default:
-    return;
+  uint32_t runs = 0;
+  switch (type->getKind())
+  {
+    case slang::TypeReflection::Kind::Scalar:
+      width = 1;
+      runs = 1;
+      break;
+    case slang::TypeReflection::Kind::Vector:
+      width = static_cast<uint32_t>(type->getElementCount());
+      runs = 1;
+      break;
+    case slang::TypeReflection::Kind::Matrix:
+    {
+      const bool rowMajor = type->getMatrixLayoutMode() == SLANG_MATRIX_LAYOUT_ROW_MAJOR;
+      width = rowMajor ? type->getColumnCount() : type->getRowCount();
+      runs = rowMajor ? type->getRowCount() : type->getColumnCount();
+      break;
+    }
+    default:
+      return;
   }
   const ScalarType scalar = scalarType(type->getScalarType());
-  const uint64_t   size   = type->getSize(kUniform);
+  const uint64_t size = type->getSize(kUniform);
   if (scalar == ScalarType::Unknown || count == 0 || width == 0 || size % runs != 0)
     return;
   uint64_t stride = runs > 1 ? size / runs : size;
-  if (count > 1) {
+  if (count > 1)
+  {
     if (runs == 1)
       stride = elementStride;
     else if (elementStride != runs * stride)
       return;
   }
   field.scalar = scalar;
-  field.width  = width;
-  field.runs   = static_cast<uint32_t>(count * runs);
+  field.width = width;
+  field.runs = static_cast<uint32_t>(count * runs);
   field.stride = stride;
 }
 
@@ -239,21 +252,26 @@ UserAttribute userAttribute(slang::UserAttribute* attribute)
 {
   UserAttribute result;
   result.name = attribute->getName() ? attribute->getName() : "";
-  for (unsigned i = 0; i < attribute->getArgumentCount(); ++i) {
+  for (unsigned i = 0; i < attribute->getArgumentCount(); ++i)
+  {
     slang::TypeReflection* type = attribute->getArgumentType(i);
-    std::string            text;
+    std::string text;
     if (type && type->getKind() == slang::TypeReflection::Kind::Scalar &&
-        type->getScalarType() != slang::TypeReflection::ScalarType::Float32 &&
-        type->getScalarType() != slang::TypeReflection::ScalarType::Float16) {
+      type->getScalarType() != slang::TypeReflection::ScalarType::Float32 &&
+      type->getScalarType() != slang::TypeReflection::ScalarType::Float16)
+    {
       int value = 0;
       if (SLANG_SUCCEEDED(attribute->getArgumentValueInt(i, &value)))
         text = std::to_string(value);
-    } else {
+    }
+    else
+    {
       float value = 0.f;
       size_t size = 0;
       if (const char* string = attribute->getArgumentValueString(i, &size))
         text.assign(string, size);
-      else if (SLANG_SUCCEEDED(attribute->getArgumentValueFloat(i, &value))) {
+      else if (SLANG_SUCCEEDED(attribute->getArgumentValueFloat(i, &value)))
+      {
         std::ostringstream stream;
         stream << value;
         text = stream.str();
@@ -265,26 +283,28 @@ UserAttribute userAttribute(slang::UserAttribute* attribute)
 }
 
 void collectUniformFields(slang::VariableLayoutReflection* v, uint64_t base,
-                          const std::string& prefix, std::vector<UniformField>& out)
+  const std::string& prefix, std::vector<UniformField>& out)
 {
   slang::TypeLayoutReflection* type = v->getTypeLayout();
   const uint64_t size = type->getSize(kUniform);
   if (size == 0)
     return;
-  const uint64_t    offset = base + v->getOffset(kUniform);
-  const std::string name   = joinPath(prefix, v);
-  if (type->getKind() == slang::TypeReflection::Kind::Struct) {
+  const uint64_t offset = base + v->getOffset(kUniform);
+  const std::string name = joinPath(prefix, v);
+  if (type->getKind() == slang::TypeReflection::Kind::Struct)
+  {
     for (unsigned i = 0; i < type->getFieldCount(); ++i)
       collectUniformFields(type->getFieldByIndex(i), offset, name, out);
     return;
   }
   UniformField field;
-  field.name   = name;
+  field.name = name;
   field.offset = offset;
-  field.size   = size;
-  field.type   = typeName(type->getType());
+  field.size = size;
+  field.type = typeName(type->getType());
   fieldShape(type, field);
-  if (slang::VariableReflection* variable = v->getVariable()) {
+  if (slang::VariableReflection* variable = v->getVariable())
+  {
     for (unsigned i = 0; i < variable->getUserAttributeCount(); ++i)
       field.attributes.push_back(userAttribute(variable->getUserAttributeByIndex(i)));
   }
@@ -292,24 +312,26 @@ void collectUniformFields(slang::VariableLayoutReflection* v, uint64_t base,
 }
 
 void walkParameter(slang::VariableLayoutReflection* v, uint32_t space, uint32_t slot,
-                   const std::string& prefix, std::vector<ReflectedBinding>& out);
+  const std::string& prefix, std::vector<ReflectedBinding>& out);
 
 void walkBlock(slang::TypeLayoutReflection* type, const std::string& name, uint32_t space,
-               uint32_t slot, std::vector<ReflectedBinding>& out)
+  uint32_t slot, std::vector<ReflectedBinding>& out)
 {
   slang::VariableLayoutReflection* container = type->getContainerVarLayout();
-  slang::VariableLayoutReflection* element   = type->getElementVarLayout();
-  slang::TypeLayoutReflection*     data      = element->getTypeLayout();
+  slang::VariableLayoutReflection* element = type->getElementVarLayout();
+  slang::TypeLayoutReflection* data = element->getTypeLayout();
 
   const uint64_t size = data->getSize(kUniform);
-  if (size > 0) {
+  if (size > 0)
+  {
     ReflectedBinding b;
-    b.name      = name;
-    b.group     = space;
-    b.binding   = slot + static_cast<uint32_t>(container->getOffset(kSlot));
-    b.kind      = BindingKind::UniformBuffer;
+    b.name = name;
+    b.group = space;
+    b.binding = slot + static_cast<uint32_t>(container->getOffset(kSlot));
+    b.kind = BindingKind::UniformBuffer;
     b.sizeBytes = size;
-    if (data->getKind() == slang::TypeReflection::Kind::Struct) {
+    if (data->getKind() == slang::TypeReflection::Kind::Struct)
+    {
       for (unsigned i = 0; i < data->getFieldCount(); ++i)
         collectUniformFields(data->getFieldByIndex(i), 0, "", b.fields);
     }
@@ -317,42 +339,44 @@ void walkBlock(slang::TypeLayoutReflection* type, const std::string& name, uint3
   }
 
   const uint32_t resourceBase = slot + static_cast<uint32_t>(element->getOffset(kSlot));
-  if (data->getKind() == slang::TypeReflection::Kind::Struct) {
+  if (data->getKind() == slang::TypeReflection::Kind::Struct)
+  {
     for (unsigned i = 0; i < data->getFieldCount(); ++i)
       walkParameter(data->getFieldByIndex(i), space, resourceBase, name, out);
   }
 }
 
 void walkParameter(slang::VariableLayoutReflection* v, uint32_t space, uint32_t slot,
-                   const std::string& prefix, std::vector<ReflectedBinding>& out)
+  const std::string& prefix, std::vector<ReflectedBinding>& out)
 {
-  slang::TypeLayoutReflection* type  = v->getTypeLayout();
-  const std::string            name  = joinPath(prefix, v);
-  const uint32_t               group = space + static_cast<uint32_t>(v->getBindingSpace(kSlot));
-  const uint32_t               here  = slot + static_cast<uint32_t>(v->getOffset(kSlot));
+  slang::TypeLayoutReflection* type = v->getTypeLayout();
+  const std::string name = joinPath(prefix, v);
+  const uint32_t group = space + static_cast<uint32_t>(v->getBindingSpace(kSlot));
+  const uint32_t here = slot + static_cast<uint32_t>(v->getOffset(kSlot));
 
-  switch (type->getKind()) {
-  case slang::TypeReflection::Kind::ParameterBlock:
-    walkBlock(type, name, space + static_cast<uint32_t>(v->getOffset(kSubSpace)), 0, out);
-    return;
-  case slang::TypeReflection::Kind::ConstantBuffer:
-    walkBlock(type, name, group, here, out);
-    return;
-  case slang::TypeReflection::Kind::Struct:
-    for (unsigned i = 0; i < type->getFieldCount(); ++i)
-      walkParameter(type->getFieldByIndex(i), group, here, name, out);
-    return;
-  default:
-    break;
+  switch (type->getKind())
+  {
+    case slang::TypeReflection::Kind::ParameterBlock:
+      walkBlock(type, name, space + static_cast<uint32_t>(v->getOffset(kSubSpace)), 0, out);
+      return;
+    case slang::TypeReflection::Kind::ConstantBuffer:
+      walkBlock(type, name, group, here, out);
+      return;
+    case slang::TypeReflection::Kind::Struct:
+      for (unsigned i = 0; i < type->getFieldCount(); ++i)
+        walkParameter(type->getFieldByIndex(i), group, here, name, out);
+      return;
+    default:
+      break;
   }
 
   if (type->getSize(kSlot) == 0)
     return;
   ReflectedBinding b;
-  b.name    = name;
-  b.group   = group;
+  b.name = name;
+  b.group = group;
   b.binding = here;
-  b.kind    = bindingKind(type);
+  b.kind = bindingKind(type);
   b.viewDimension = textureDimension(type);
   out.push_back(std::move(b));
 }
@@ -366,15 +390,18 @@ std::vector<ReflectedBinding> reflectBindings(slang::IComponentType* linked, Sla
 
   for (unsigned i = 0; i < layout->getParameterCount(); ++i)
     walkParameter(layout->getParameterByIndex(i), 0, 0, "", bindings);
-  for (SlangUInt e = 0; e < layout->getEntryPointCount(); ++e) {
+  for (SlangUInt e = 0; e < layout->getEntryPointCount(); ++e)
+  {
     slang::EntryPointReflection* ep = layout->getEntryPointByIndex(e);
     for (unsigned i = 0; i < ep->getParameterCount(); ++i)
       walkParameter(ep->getParameterByIndex(i), 0, 0, "", bindings);
   }
 
-  for (ReflectedBinding& b : bindings) {
+  for (ReflectedBinding& b : bindings)
+  {
     bool usedAnywhere = false;
-    for (SlangInt e = 0; e < entryCount && !usedAnywhere; ++e) {
+    for (SlangInt e = 0; e < entryCount && !usedAnywhere; ++e)
+    {
       Slang::ComPtr<slang::IMetadata> metadata;
       bool used = false;
       if (SLANG_SUCCEEDED(linked->getEntryPointMetadata(e, 0, metadata.writeRef())) &&
@@ -392,7 +419,8 @@ std::vector<ReflectedBinding> reflectBindings(slang::IComponentType* linked, Sla
 uint64_t fnv1a(std::string_view s)
 {
   uint64_t h = 1469598103934665603ull;
-  for (unsigned char c : s) {
+  for (unsigned char c : s)
+  {
     h ^= c;
     h *= 1099511628211ull;
   }
@@ -401,9 +429,11 @@ uint64_t fnv1a(std::string_view s)
 
 const std::string& libraryHash()
 {
-  static const std::string hash = [] {
+  static const std::string hash = []
+  {
     std::string all;
-    for (const char* name : kLibraryModules) {
+    for (const char* name : kLibraryModules)
+    {
       all += name;
       all += '\0';
       all += SlangKitSources::get(name);
@@ -429,13 +459,14 @@ void putStr(std::string& out, std::string_view s)
 struct Reader
 {
   const std::string& data;
-  size_t             pos = 0;
-  bool               ok  = true;
+  size_t pos = 0;
+  bool ok = true;
 
   uint64_t u64()
   {
     uint64_t v = 0;
-    if (pos + sizeof v > data.size()) {
+    if (pos + sizeof v > data.size())
+    {
       ok = false;
       return 0;
     }
@@ -447,7 +478,8 @@ struct Reader
   std::string str()
   {
     uint64_t n = u64();
-    if (!ok || n > data.size() - pos) {
+    if (!ok || n > data.size() - pos)
+    {
       ok = false;
       return {};
     }
@@ -467,10 +499,12 @@ std::string serialize(const std::string& key, const Artifact& a)
   if (a.target == Target::WGSL)
     putStr(out, a.wgsl);
   else
-    putStr(out, std::string_view(reinterpret_cast<const char*>(a.spirv.data()),
-                  a.spirv.size() * sizeof(uint32_t)));
+    putStr(out,
+      std::string_view(
+        reinterpret_cast<const char*>(a.spirv.data()), a.spirv.size() * sizeof(uint32_t)));
   putU64(out, a.bindings.size());
-  for (const ReflectedBinding& b : a.bindings) {
+  for (const ReflectedBinding& b : a.bindings)
+  {
     putStr(out, b.name);
     putU64(out, b.group);
     putU64(out, b.binding);
@@ -479,7 +513,8 @@ std::string serialize(const std::string& key, const Artifact& a)
     putU64(out, b.sizeBytes);
     putU64(out, static_cast<uint64_t>(b.viewDimension));
     putU64(out, b.fields.size());
-    for (const UniformField& f : b.fields) {
+    for (const UniformField& f : b.fields)
+    {
       putStr(out, f.name);
       putU64(out, f.offset);
       putU64(out, f.size);
@@ -489,7 +524,8 @@ std::string serialize(const std::string& key, const Artifact& a)
       putU64(out, f.runs);
       putU64(out, f.stride);
       putU64(out, f.attributes.size());
-      for (const UserAttribute& attribute : f.attributes) {
+      for (const UserAttribute& attribute : f.attributes)
+      {
         putStr(out, attribute.name);
         putU64(out, attribute.arguments.size());
         for (const std::string& argument : attribute.arguments)
@@ -508,41 +544,47 @@ bool deserialize(const std::string& data, const std::string& key, Artifact& a)
   Reader r{ data, kCacheMagic.size() };
   if (r.str() != key || !r.ok)
     return false;
-  a.target         = static_cast<Target>(r.u64());
+  a.target = static_cast<Target>(r.u64());
   std::string code = r.str();
-  if (a.target == Target::WGSL) {
+  if (a.target == Target::WGSL)
+  {
     a.wgsl = std::move(code);
-  } else {
+  }
+  else
+  {
     if (code.size() % sizeof(uint32_t) != 0)
       return false;
     a.spirv.resize(code.size() / sizeof(uint32_t));
     std::memcpy(a.spirv.data(), code.data(), code.size());
   }
   uint64_t count = r.u64();
-  for (uint64_t i = 0; r.ok && i < count; ++i) {
+  for (uint64_t i = 0; r.ok && i < count; ++i)
+  {
     ReflectedBinding b;
-    b.name      = r.str();
-    b.group     = static_cast<uint32_t>(r.u64());
-    b.binding   = static_cast<uint32_t>(r.u64());
-    b.kind      = static_cast<BindingKind>(r.u64());
-    b.used      = r.u64() != 0;
+    b.name = r.str();
+    b.group = static_cast<uint32_t>(r.u64());
+    b.binding = static_cast<uint32_t>(r.u64());
+    b.kind = static_cast<BindingKind>(r.u64());
+    b.used = r.u64() != 0;
     b.sizeBytes = r.u64();
     b.viewDimension = static_cast<TextureDimension>(r.u64());
     uint64_t fieldCount = r.u64();
-    for (uint64_t j = 0; r.ok && j < fieldCount; ++j) {
+    for (uint64_t j = 0; r.ok && j < fieldCount; ++j)
+    {
       UniformField f;
-      f.name   = r.str();
+      f.name = r.str();
       f.offset = r.u64();
-      f.size   = r.u64();
-      f.type   = r.str();
+      f.size = r.u64();
+      f.type = r.str();
       f.scalar = static_cast<ScalarType>(r.u64());
-      f.width  = static_cast<uint32_t>(r.u64());
-      f.runs   = static_cast<uint32_t>(r.u64());
+      f.width = static_cast<uint32_t>(r.u64());
+      f.runs = static_cast<uint32_t>(r.u64());
       f.stride = r.u64();
       uint64_t attributeCount = r.u64();
-      for (uint64_t k = 0; r.ok && k < attributeCount; ++k) {
+      for (uint64_t k = 0; r.ok && k < attributeCount; ++k)
+      {
         UserAttribute attribute;
-        attribute.name          = r.str();
+        attribute.name = r.str();
         uint64_t argumentCount = r.u64();
         for (uint64_t n = 0; r.ok && n < argumentCount; ++n)
           attribute.arguments.push_back(r.str());
@@ -553,13 +595,14 @@ bool deserialize(const std::string& data, const std::string& key, Artifact& a)
     a.bindings.push_back(std::move(b));
   }
   a.diagnostics = r.str();
-  a.source      = ArtifactSource::Slang;
+  a.source = ArtifactSource::Slang;
   return r.ok && r.pos == data.size();
 }
 
 void appendDiagnostics(std::string& out, slang::IBlob* blob)
 {
-  if (blob && blob->getBufferSize() > 0) {
+  if (blob && blob->getBufferSize() > 0)
+  {
     out.append(static_cast<const char*>(blob->getBufferPointer()), blob->getBufferSize());
     if (out.back() != '\n')
       out.push_back('\n');
@@ -588,15 +631,19 @@ struct Compiler::SlangState
   }
 
   bool loadOptionModules(TargetSession*& ts, const CompileOptions& options,
-                         std::vector<slang::IModule*>& out, std::string& diagnostics)
+    std::vector<slang::IModule*>& out, std::string& diagnostics)
   {
-    for (int attempt = 0; attempt < 2; ++attempt) {
+    for (int attempt = 0; attempt < 2; ++attempt)
+    {
       out.clear();
       bool redefined = false;
-      for (const std::string& source : options.modules) {
+      for (const std::string& source : options.modules)
+      {
         std::string name = declaredModuleName(source);
-        for (const char* lib : kLibraryModules) {
-          if (name == lib) {
+        for (const char* lib : kLibraryModules)
+        {
+          if (name == lib)
+          {
             diagnostics += "SlangKit: module name '" + name + "' is reserved\n";
             return false;
           }
@@ -604,9 +651,10 @@ struct Compiler::SlangState
         if (name.empty())
           name = "slangkit_user_" + std::to_string(userModuleCount++);
 
-        const uint64_t hash  = fnv1a(source);
-        auto           known = ts->moduleSourceHashes.find(name);
-        if (known != ts->moduleSourceHashes.end() && known->second != hash) {
+        const uint64_t hash = fnv1a(source);
+        auto known = ts->moduleSourceHashes.find(name);
+        if (known != ts->moduleSourceHashes.end() && known->second != hash)
+        {
           redefined = true;
           break;
         }
@@ -632,26 +680,25 @@ struct Compiler::SlangState
   std::unordered_map<std::string, TargetSession> sessions;
   unsigned userModuleCount = 0;
 
-  std::string                               cacheDirectory;
+  std::string cacheDirectory;
   std::unordered_map<std::string, Artifact> memoryCache;
-  std::string                               dumpDirectory;
+  std::string dumpDirectory;
 
   void dump(const Reproducer& reproducer, const Artifact& artifact) const
   {
     std::string directory = dumpDirectory;
-    if (directory.empty()) {
+    if (directory.empty())
+    {
       const char* env = std::getenv("SLANGKIT_DUMP_DIR");
-      directory       = env ? env : "";
+      directory = env ? env : "";
     }
     if (!directory.empty())
-      writeReproducer(
-        (std::filesystem::path(directory) / reproducerName(reproducer)).string(), reproducer,
-        artifact);
+      writeReproducer((std::filesystem::path(directory) / reproducerName(reproducer)).string(),
+        reproducer, artifact);
   }
 
   static std::string cacheKey(const std::string& what, const std::string& source,
-                              const std::vector<std::string>& entryPoints,
-                              const CompileOptions& options)
+    const std::vector<std::string>& entryPoints, const CompileOptions& options)
   {
     if (!options.searchPaths.empty())
       return {};
@@ -681,8 +728,9 @@ struct Compiler::SlangState
     if (key.empty())
       return false;
     auto it = memoryCache.find(key);
-    if (it != memoryCache.end()) {
-      out           = it->second;
+    if (it != memoryCache.end())
+    {
+      out = it->second;
       out.fromCache = true;
       return true;
     }
@@ -696,8 +744,8 @@ struct Compiler::SlangState
     if (!deserialize(data, key, a))
       return false;
     memoryCache[key] = a;
-    out              = std::move(a);
-    out.fromCache    = true;
+    out = std::move(a);
+    out.fromCache = true;
     return true;
   }
 
@@ -708,9 +756,9 @@ struct Compiler::SlangState
     memoryCache[key] = a;
     if (cacheDirectory.empty())
       return;
-    std::error_code       ec;
+    std::error_code ec;
     std::filesystem::path path = cachePath(key);
-    std::filesystem::path tmp  = path;
+    std::filesystem::path tmp = path;
     tmp += ".tmp" + std::to_string(fnv1a(std::to_string(reinterpret_cast<uintptr_t>(this))));
     {
       std::ofstream out(tmp, std::ios::binary | std::ios::trunc);
@@ -743,15 +791,16 @@ struct Compiler::SlangState
       return it->second;
 
     const char* source = SlangKitSources::get(name);
-    if (!source) {
+    if (!source)
+    {
       diagnostics += std::string("SlangKit: no embedded source named '") + name + "'\n";
       return nullptr;
     }
     return loadSource(ts, name, source, diagnostics);
   }
 
-  slang::IModule* loadSource(TargetSession& ts, const std::string& name, const char* source,
-                             std::string& diagnostics)
+  slang::IModule* loadSource(
+    TargetSession& ts, const std::string& name, const char* source, std::string& diagnostics)
   {
     Slang::ComPtr<slang::IBlob> blob;
     std::string path = "slangkit-embedded:/" + name + ".slang";
@@ -765,13 +814,14 @@ struct Compiler::SlangState
 
   TargetSession* session(const CompileOptions& options, std::string& diagnostics)
   {
-    const Target   target = options.target;
-    TargetSession& ts     = sessions[sessionKey(options)];
+    const Target target = options.target;
+    TargetSession& ts = sessions[sessionKey(options)];
     if (ts.session)
       return &ts;
 
     slang::IGlobalSession* global = globalSession();
-    if (!global) {
+    if (!global)
+    {
       diagnostics += "SlangKit: failed to create the Slang global session\n";
       return nullptr;
     }
@@ -782,32 +832,35 @@ struct Compiler::SlangState
       td.profile = global->findProfile("spirv_1_5");
 
     slang::SessionDesc sd{};
-    sd.targets     = &td;
+    sd.targets = &td;
     sd.targetCount = 1;
     sd.defaultMatrixLayoutMode = SLANG_MATRIX_LAYOUT_COLUMN_MAJOR;
 
     std::vector<slang::PreprocessorMacroDesc> macros;
     for (const auto& d : options.defines)
       macros.push_back({ d.first.c_str(), d.second.c_str() });
-    sd.preprocessorMacros     = macros.data();
+    sd.preprocessorMacros = macros.data();
     sd.preprocessorMacroCount = static_cast<SlangInt>(macros.size());
 
     std::vector<const char*> paths;
     for (const auto& p : options.searchPaths)
       paths.push_back(p.c_str());
-    sd.searchPaths     = paths.data();
+    sd.searchPaths = paths.data();
     sd.searchPathCount = static_cast<SlangInt>(paths.size());
 
     {
       std::lock_guard<std::mutex> lock(globalSessionMutex());
-      if (SLANG_FAILED(global->createSession(sd, ts.session.writeRef()))) {
+      if (SLANG_FAILED(global->createSession(sd, ts.session.writeRef())))
+      {
         diagnostics += "SlangKit: failed to create a Slang session\n";
         return nullptr;
       }
     }
 
-    for (const char* name : kLibraryModules) {
-      if (!loadEmbedded(ts, name, diagnostics)) {
+    for (const char* name : kLibraryModules)
+    {
+      if (!loadEmbedded(ts, name, diagnostics))
+      {
         ts.session = nullptr;
         ts.modules.clear();
         return nullptr;
@@ -817,11 +870,13 @@ struct Compiler::SlangState
   }
 
   bool specializationArgs(slang::IComponentType* composite, const CompileOptions& options,
-                          std::vector<std::string>& typeNames, std::string& diagnostics)
+    std::vector<std::string>& typeNames, std::string& diagnostics)
   {
     const SlangInt count = composite->getSpecializationParamCount();
-    if (count == 0) {
-      if (!options.specializations.empty()) {
+    if (count == 0)
+    {
+      if (!options.specializations.empty())
+      {
         diagnostics += "SlangKit: specializations given, but the shader has no type parameters\n";
         return false;
       }
@@ -829,35 +884,42 @@ struct Compiler::SlangState
     }
 
     Slang::ComPtr<slang::IBlob> blob;
-    slang::ProgramLayout*       layout = composite->getLayout(0, blob.writeRef());
+    slang::ProgramLayout* layout = composite->getLayout(0, blob.writeRef());
     appendDiagnostics(diagnostics, blob);
     if (!layout)
       return false;
-    if (static_cast<SlangInt>(layout->getTypeParameterCount()) != count) {
+    if (static_cast<SlangInt>(layout->getTypeParameterCount()) != count)
+    {
       diagnostics += "SlangKit: generic entry points are not supported; use global type_param\n";
       return false;
     }
 
     std::vector<bool> consumed(options.specializations.size(), false);
-    for (unsigned i = 0; i < layout->getTypeParameterCount(); ++i) {
+    for (unsigned i = 0; i < layout->getTypeParameterCount(); ++i)
+    {
       slang::TypeParameterReflection* param = layout->getTypeParameterByIndex(i);
-      if (param->getConstraintCount() != 1) {
+      if (param->getConstraintCount() != 1)
+      {
         diagnostics += std::string("SlangKit: type_param '") + param->getName() +
           "' must be constrained by exactly one interface\n";
         return false;
       }
       const std::string iface = param->getConstraintByIndex(0)->getName();
-      std::string       chosen = "Default_" + iface;
-      for (size_t s = 0; s < options.specializations.size(); ++s) {
-        if (options.specializations[s].first == iface) {
-          chosen      = options.specializations[s].second;
+      std::string chosen = "Default_" + iface;
+      for (size_t s = 0; s < options.specializations.size(); ++s)
+      {
+        if (options.specializations[s].first == iface)
+        {
+          chosen = options.specializations[s].second;
           consumed[s] = true;
         }
       }
       typeNames.push_back(chosen);
     }
-    for (size_t s = 0; s < options.specializations.size(); ++s) {
-      if (!consumed[s]) {
+    for (size_t s = 0; s < options.specializations.size(); ++s)
+    {
+      if (!consumed[s])
+      {
         diagnostics += "SlangKit: the shader has no type parameter for interface '" +
           options.specializations[s].first + "'\n";
         return false;
@@ -867,22 +929,27 @@ struct Compiler::SlangState
   }
 
   Artifact compile(TargetSession& ts, const CompileOptions& options, slang::IModule* module,
-                   const std::vector<slang::IModule*>& extra,
-                   const std::vector<std::string>& entryPoints, std::string diagnostics)
+    const std::vector<slang::IModule*>& extra, const std::vector<std::string>& entryPoints,
+    std::string diagnostics)
   {
     const Target target = options.target;
 
     std::vector<Slang::ComPtr<slang::IEntryPoint>> eps;
-    if (entryPoints.empty()) {
-      for (SlangInt32 i = 0; i < module->getDefinedEntryPointCount(); ++i) {
+    if (entryPoints.empty())
+    {
+      for (SlangInt32 i = 0; i < module->getDefinedEntryPointCount(); ++i)
+      {
         Slang::ComPtr<slang::IEntryPoint> ep;
         if (SLANG_SUCCEEDED(module->getDefinedEntryPoint(i, ep.writeRef())))
           eps.push_back(ep);
       }
       if (eps.empty())
         return failure(target, diagnostics + "SlangKit: the source defines no entry points\n");
-    } else {
-      for (const std::string& name : entryPoints) {
+    }
+    else
+    {
+      for (const std::string& name : entryPoints)
+      {
         Slang::ComPtr<slang::IEntryPoint> ep;
         if (SLANG_FAILED(module->findEntryPointByName(name.c_str(), ep.writeRef())))
           return failure(target, diagnostics + "SlangKit: entry point '" + name + "' not found\n");
@@ -896,7 +963,7 @@ struct Compiler::SlangState
     for (auto& ep : eps)
       components.push_back(ep.get());
 
-    Slang::ComPtr<slang::IBlob>          blob;
+    Slang::ComPtr<slang::IBlob> blob;
     Slang::ComPtr<slang::IComponentType> composite;
     SlangResult r = ts.session->createCompositeComponentType(components.data(),
       static_cast<SlangInt>(components.size()), composite.writeRef(), blob.writeRef());
@@ -907,13 +974,14 @@ struct Compiler::SlangState
     std::vector<std::string> typeNames;
     if (!specializationArgs(composite, options, typeNames, diagnostics))
       return failure(target, diagnostics);
-    if (!typeNames.empty()) {
+    if (!typeNames.empty())
+    {
       std::vector<slang::SpecializationArg> args;
       for (const std::string& t : typeNames)
         args.push_back(slang::SpecializationArg::fromExpr(t.c_str()));
       Slang::ComPtr<slang::IComponentType> specialized;
       blob = nullptr;
-      r    = composite->specialize(
+      r = composite->specialize(
         args.data(), static_cast<SlangInt>(args.size()), specialized.writeRef(), blob.writeRef());
       appendDiagnostics(diagnostics, blob);
       if (SLANG_FAILED(r))
@@ -923,27 +991,30 @@ struct Compiler::SlangState
 
     Slang::ComPtr<slang::IComponentType> linked;
     blob = nullptr;
-    r    = composite->link(linked.writeRef(), blob.writeRef());
+    r = composite->link(linked.writeRef(), blob.writeRef());
     appendDiagnostics(diagnostics, blob);
     if (SLANG_FAILED(r))
       return failure(target, diagnostics);
 
     Slang::ComPtr<slang::IBlob> code;
     blob = nullptr;
-    r    = linked->getTargetCode(0, code.writeRef(), blob.writeRef());
+    r = linked->getTargetCode(0, code.writeRef(), blob.writeRef());
     appendDiagnostics(diagnostics, blob);
     if (SLANG_FAILED(r) || !code)
       return failure(target, diagnostics);
 
     Artifact a;
-    a.target      = target;
-    a.source      = ArtifactSource::Slang;
-    a.bindings    = reflectBindings(linked, static_cast<SlangInt>(eps.size()));
+    a.target = target;
+    a.source = ArtifactSource::Slang;
+    a.bindings = reflectBindings(linked, static_cast<SlangInt>(eps.size()));
     a.diagnostics = std::move(diagnostics);
     const char* data = static_cast<const char*>(code->getBufferPointer());
-    if (target == Target::WGSL) {
+    if (target == Target::WGSL)
+    {
       a.wgsl.assign(data, code->getBufferSize());
-    } else {
+    }
+    else
+    {
       const uint32_t* words = reinterpret_cast<const uint32_t*>(data);
       a.spirv.assign(words, words + code->getBufferSize() / sizeof(uint32_t));
     }
@@ -957,8 +1028,8 @@ Compiler::Compiler()
 {
 }
 
-Compiler::~Compiler()                             = default;
-Compiler::Compiler(Compiler&&) noexcept            = default;
+Compiler::~Compiler() = default;
+Compiler::Compiler(Compiler&&) noexcept = default;
 Compiler& Compiler::operator=(Compiler&&) noexcept = default;
 
 std::vector<std::string> Compiler::libraryModules()
@@ -968,8 +1039,10 @@ std::vector<std::string> Compiler::libraryModules()
 
 std::string Compiler::librarySource(const std::string& name)
 {
-  for (const char* module : kLibraryModules) {
-    if (name == module) {
+  for (const char* module : kLibraryModules)
+  {
+    if (name == module)
+    {
       const char* source = SlangKitSources::get(module);
       return source ? source : "";
     }
@@ -981,9 +1054,10 @@ bool Compiler::writeLibraryModules(const std::string& directory)
 {
   std::error_code error;
   std::filesystem::create_directories(directory, error);
-  for (const char* module : kLibraryModules) {
+  for (const char* module : kLibraryModules)
+  {
     std::ofstream file(std::filesystem::path(directory) / (std::string(module) + ".slang"),
-                       std::ios::binary | std::ios::trunc);
+      std::ios::binary | std::ios::trunc);
     file << SlangKitSources::get(module);
     if (!file)
       return false;
@@ -1010,16 +1084,14 @@ bool Compiler::slangAvailable()
 }
 
 Artifact Compiler::compileSource(const std::string& source,
-                                         const std::vector<std::string>& entryPoints,
-                                         const CompileOptions& options)
+  const std::vector<std::string>& entryPoints, const CompileOptions& options)
 {
   return compileText(source, {}, entryPoints, options);
 }
 
 Artifact Compiler::compileText(const std::string& source,
-                                       const std::vector<std::string>& programModules,
-                                       const std::vector<std::string>& entryPoints,
-                                       const CompileOptions& options)
+  const std::vector<std::string>& programModules, const std::vector<std::string>& entryPoints,
+  const CompileOptions& options)
 {
 #ifdef SLANGKIT_USE_SLANG
   if (slangDisabledByEnv())
@@ -1029,7 +1101,8 @@ Artifact Compiler::compileText(const std::string& source,
   merged.modules.insert(merged.modules.begin(), programModules.begin(), programModules.end());
 
   std::lock_guard<std::mutex> lock(m_slang->mutex);
-  auto run = [&]() -> Artifact {
+  auto run = [&]() -> Artifact
+  {
     const std::string key = SlangState::cacheKey("source", source, entryPoints, merged);
     Artifact cached;
     if (m_slang->lookup(key, cached))
@@ -1047,8 +1120,7 @@ Artifact Compiler::compileText(const std::string& source,
     slang::IModule* module = m_slang->loadSource(*ts, name, source.c_str(), diagnostics);
     if (!module)
       return failure(merged.target, diagnostics);
-    Artifact a =
-      m_slang->compile(*ts, merged, module, extra, entryPoints, std::move(diagnostics));
+    Artifact a = m_slang->compile(*ts, merged, module, extra, entryPoints, std::move(diagnostics));
     m_slang->store(key, a);
     return a;
   };
@@ -1067,13 +1139,16 @@ Artifact Compiler::compileProgram(const Program& program, const CompileOptions& 
 {
   const bool plain = options.defines.empty() && options.searchPaths.empty() && !options.reflect &&
     options.specializations.empty() && options.modules.empty();
-  if (plain) {
-    for (const Artifact& precompiled : program.precompiled) {
-      const bool present = precompiled.target == Target::WGSL ? !precompiled.wgsl.empty()
-                                                              : !precompiled.spirv.empty();
-      if (precompiled.target == options.target && present) {
+  if (plain)
+  {
+    for (const Artifact& precompiled : program.precompiled)
+    {
+      const bool present =
+        precompiled.target == Target::WGSL ? !precompiled.wgsl.empty() : !precompiled.spirv.empty();
+      if (precompiled.target == options.target && present)
+      {
         Artifact a = precompiled;
-        a.source   = ArtifactSource::Precompiled;
+        a.source = ArtifactSource::Precompiled;
         return a;
       }
     }
@@ -1099,7 +1174,8 @@ void Compiler::setCacheDirectory(const std::string& directory)
 #ifdef SLANGKIT_USE_SLANG
   std::lock_guard<std::mutex> lock(m_slang->mutex);
   m_slang->cacheDirectory = directory;
-  if (!directory.empty()) {
+  if (!directory.empty())
+  {
     std::error_code ec;
     std::filesystem::create_directories(directory, ec);
   }

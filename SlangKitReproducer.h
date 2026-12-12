@@ -8,14 +8,15 @@
 #include <string>
 #include <vector>
 
-namespace slangkit {
+namespace slangkit
+{
 
 struct Reproducer
 {
-  std::string              source;
+  std::string source;
   std::vector<std::string> programModules;
   std::vector<std::string> entryPoints;
-  CompileOptions           options;
+  CompileOptions options;
 };
 
 SLANGKIT_EXPORT std::string reproducerName(const Reproducer& reproducer);

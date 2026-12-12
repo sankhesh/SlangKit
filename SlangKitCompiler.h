@@ -11,7 +11,8 @@
 #include <utility>
 #include <vector>
 
-namespace slangkit {
+namespace slangkit
+{
 
 enum class Target
 {
@@ -58,43 +59,43 @@ enum class ScalarType
 
 struct UserAttribute
 {
-  std::string              name;
+  std::string name;
   std::vector<std::string> arguments;
 };
 
 struct UniformField
 {
-  std::string                name;
-  uint64_t                   offset = 0;
-  uint64_t                   size   = 0;
-  std::string                type;
-  ScalarType                 scalar = ScalarType::Unknown;
-  uint32_t                   width  = 0;
-  uint32_t                   runs   = 0;
-  uint64_t                   stride = 0;
+  std::string name;
+  uint64_t offset = 0;
+  uint64_t size = 0;
+  std::string type;
+  ScalarType scalar = ScalarType::Unknown;
+  uint32_t width = 0;
+  uint32_t runs = 0;
+  uint64_t stride = 0;
   std::vector<UserAttribute> attributes;
 };
 
 struct ReflectedBinding
 {
   std::string name;
-  uint32_t    group   = 0;
-  uint32_t    binding = 0;
-  BindingKind kind    = BindingKind::Other;
-  bool        used    = true;
-  uint64_t    sizeBytes = 0;
+  uint32_t group = 0;
+  uint32_t binding = 0;
+  BindingKind kind = BindingKind::Other;
+  bool used = true;
+  uint64_t sizeBytes = 0;
   TextureDimension viewDimension = TextureDimension::None;
   std::vector<UniformField> fields;
 };
 
 struct Artifact
 {
-  Target                        target = Target::WGSL;
-  ArtifactSource                source = ArtifactSource::None;
-  std::string                   wgsl;
-  std::vector<uint32_t>         spirv;
+  Target target = Target::WGSL;
+  ArtifactSource source = ArtifactSource::None;
+  std::string wgsl;
+  std::vector<uint32_t> spirv;
   std::vector<ReflectedBinding> bindings;
-  std::string                   diagnostics;
+  std::string diagnostics;
   bool fromCache = false;
 
   explicit operator bool() const { return source != ArtifactSource::None; }
@@ -119,11 +120,11 @@ struct CompileOptions
 
 struct Program
 {
-  std::string              name;
-  std::string              source;
+  std::string name;
+  std::string source;
   std::vector<std::string> modules;
   std::vector<std::string> entryPoints;
-  std::vector<Artifact>    precompiled;
+  std::vector<Artifact> precompiled;
 };
 
 class SLANGKIT_EXPORT Compiler
@@ -132,21 +133,20 @@ public:
   Compiler();
   ~Compiler();
 
-  Compiler(const Compiler&)            = delete;
+  Compiler(const Compiler&) = delete;
   Compiler& operator=(const Compiler&) = delete;
   Compiler(Compiler&&) noexcept;
   Compiler& operator=(Compiler&&) noexcept;
 
-  static bool        slangAvailable();
+  static bool slangAvailable();
   static std::string slangVersion();
 
   static std::vector<std::string> libraryModules();
-  static std::string              librarySource(const std::string& name);
-  static bool                     writeLibraryModules(const std::string& directory);
+  static std::string librarySource(const std::string& name);
+  static bool writeLibraryModules(const std::string& directory);
 
   Artifact compileSource(const std::string& source,
-                         const std::vector<std::string>& entryPoints = {},
-                         const CompileOptions& options = {});
+    const std::vector<std::string>& entryPoints = {}, const CompileOptions& options = {});
 
   Artifact compileProgram(const Program& program, const CompileOptions& options = {});
 
@@ -156,7 +156,7 @@ public:
 
 private:
   Artifact compileText(const std::string& source, const std::vector<std::string>& programModules,
-                       const std::vector<std::string>& entryPoints, const CompileOptions& options);
+    const std::vector<std::string>& entryPoints, const CompileOptions& options);
 
   struct SlangState;
   std::unique_ptr<SlangState> m_slang;

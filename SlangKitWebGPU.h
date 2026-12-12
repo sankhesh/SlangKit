@@ -10,7 +10,8 @@
 #include <cstdio>
 #include <cstring>
 
-namespace slangkit {
+namespace slangkit
+{
 
 inline WGPUShaderModule createShaderModule(
   WGPUDevice device, const Artifact& artifact, const char* label = "SlangKit")
@@ -21,31 +22,36 @@ inline WGPUShaderModule createShaderModule(
   WGPUShaderModuleDescriptor desc{};
   desc.label = WGPUStringView{ label, std::strlen(label) };
 
-  if (artifact.target == Target::SPIRV) {
+  if (artifact.target == Target::SPIRV)
+  {
     WGPUShaderSourceSPIRV spirv{};
     spirv.chain.sType = WGPUSType_ShaderSourceSPIRV;
-    spirv.codeSize    = static_cast<uint32_t>(artifact.spirv.size());
-    spirv.code        = artifact.spirv.data();
-    desc.nextInChain  = &spirv.chain;
+    spirv.codeSize = static_cast<uint32_t>(artifact.spirv.size());
+    spirv.code = artifact.spirv.data();
+    desc.nextInChain = &spirv.chain;
     return wgpuDeviceCreateShaderModule(device, &desc);
   }
 
   WGPUShaderSourceWGSL wgsl{};
   wgsl.chain.sType = WGPUSType_ShaderSourceWGSL;
-  wgsl.code        = WGPUStringView{ artifact.wgsl.data(), artifact.wgsl.size() };
+  wgsl.code = WGPUStringView{ artifact.wgsl.data(), artifact.wgsl.size() };
   desc.nextInChain = &wgsl.chain;
   WGPUShaderModule module = wgpuDeviceCreateShaderModule(device, &desc);
 
-  if (module) {
+  if (module)
+  {
     WGPUCompilationInfoCallbackInfo cb{};
-    cb.mode     = WGPUCallbackMode_AllowSpontaneous;
-    cb.callback = [](WGPUCompilationInfoRequestStatus, WGPUCompilationInfo const* info,
-                    void* userdata, void*) {
+    cb.mode = WGPUCallbackMode_AllowSpontaneous;
+    cb.callback =
+      [](WGPUCompilationInfoRequestStatus, WGPUCompilationInfo const* info, void* userdata, void*)
+    {
       if (!info)
         return;
-      for (size_t i = 0; i < info->messageCount; ++i) {
+      for (size_t i = 0; i < info->messageCount; ++i)
+      {
         const WGPUCompilationMessage& m = info->messages[i];
-        if (m.type == WGPUCompilationMessageType_Error) {
+        if (m.type == WGPUCompilationMessageType_Error)
+        {
           std::fprintf(stderr, "[SlangKit] WGSL compile error in %s @%llu:%llu: %.*s\n",
             static_cast<const char*>(userdata), static_cast<unsigned long long>(m.lineNum),
             static_cast<unsigned long long>(m.linePos), static_cast<int>(m.message.length),

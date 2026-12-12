@@ -16,7 +16,8 @@
 #include <string>
 #include <vector>
 
-namespace {
+namespace
+{
 
 int g_failures = 0;
 
@@ -38,11 +39,11 @@ std::string readFile(const std::string& path)
 slangkit::Program surfaceHost()
 {
   slangkit::Program p;
-  p.name   = "surface_host";
+  p.name = "surface_host";
   p.source = readFile(SLANGKIT_SOURCE_DIR "/tests/data/surface_host.slang");
   slangkit::Artifact precompiled;
   precompiled.target = slangkit::Target::WGSL;
-  precompiled.wgsl   = "// precompiled surface_host\n";
+  precompiled.wgsl = "// precompiled surface_host\n";
   p.precompiled.push_back(precompiled);
   return p;
 }
@@ -95,8 +96,8 @@ void doubleIt(uint3 id : SV_DispatchThreadID) { data[id.x] = data[id.x] * 2.f * 
   check(!broken && !broken.diagnostics.empty(), "syntax error yields diagnostics");
 
   slangkit::Compiler second;
-  check(static_cast<bool>(second.compileSource(user)),
-    "a second compiler shares the global session");
+  check(
+    static_cast<bool>(second.compileSource(user)), "a second compiler shares the global session");
 }
 
 void testOptions(slangkit::Compiler& compiler)
@@ -111,7 +112,7 @@ void scale(uint3 id : SV_DispatchThreadID) { data[id.x] = data[id.x] * SCALE; }
 )";
   slangkit::CompileOptions withDefine;
   withDefine.defines = { { "SCALE", "7.25f" } };
-  slangkit::Artifact plain   = compiler.compileSource(scaled);
+  slangkit::Artifact plain = compiler.compileSource(scaled);
   slangkit::Artifact defined = compiler.compileSource(scaled, {}, withDefine);
   check(plain && defined && defined.wgsl.find("7.25") != std::string::npos &&
       plain.wgsl.find("7.25") == std::string::npos,
@@ -156,7 +157,8 @@ void testReflection(slangkit::Compiler& compiler)
     BindingKind::Sampler };
   const char* names[3] = { "scene", "colorTexture", "colorSampler" };
   bool kindsOk = true;
-  for (uint32_t i = 0; i < 3; ++i) {
+  for (uint32_t i = 0; i < 3; ++i)
+  {
     const auto* b = findBinding(host, i);
     kindsOk = kindsOk && b && b->kind == expected[i] && b->used && b->name == names[i];
   }
@@ -179,12 +181,16 @@ void run(uint3 id : SV_DispatchThreadID)
 )";
   slangkit::Artifact p = compiler.compileSource(partlyUsed);
   const slangkit::ReflectedBinding* ignored = nullptr;
-  const slangkit::ReflectedBinding* tex     = nullptr;
-  const slangkit::ReflectedBinding* samp    = nullptr;
-  for (const auto& b : p.bindings) {
-    if (b.name == "ignored") ignored = &b;
-    if (b.name == "tex") tex = &b;
-    if (b.name == "samp") samp = &b;
+  const slangkit::ReflectedBinding* tex = nullptr;
+  const slangkit::ReflectedBinding* samp = nullptr;
+  for (const auto& b : p.bindings)
+  {
+    if (b.name == "ignored")
+      ignored = &b;
+    if (b.name == "tex")
+      tex = &b;
+    if (b.name == "samp")
+      samp = &b;
   }
   check(ignored && !ignored->used, "unreferenced binding is reported unused");
   check(tex && tex->group == 1 && tex->binding == 0 && tex->kind == BindingKind::SampledTexture &&
@@ -200,16 +206,23 @@ std::set<std::string> wgslBindings(const std::string& wgsl)
 {
   std::set<std::string> out;
   std::regex decl(R"(@binding\((\d+)\) @group\((\d+)\) var(<[^>]*>)? \w+ : ([\w_]+))");
-  for (std::sregex_iterator it(wgsl.begin(), wgsl.end(), decl), end; it != end; ++it) {
+  for (std::sregex_iterator it(wgsl.begin(), wgsl.end(), decl), end; it != end; ++it)
+  {
     const std::string access = (*it)[3];
-    const std::string type   = (*it)[4];
+    const std::string type = (*it)[4];
     std::string kind = "other";
-    if (access == "<uniform>") kind = "uniform";
-    else if (access == "<storage, read>") kind = "ro-storage";
-    else if (access == "<storage, read_write>") kind = "storage";
-    else if (type.rfind("texture_storage", 0) == 0) kind = "storage-texture";
-    else if (type.rfind("texture", 0) == 0) kind = "texture";
-    else if (type.rfind("sampler", 0) == 0) kind = "sampler";
+    if (access == "<uniform>")
+      kind = "uniform";
+    else if (access == "<storage, read>")
+      kind = "ro-storage";
+    else if (access == "<storage, read_write>")
+      kind = "storage";
+    else if (type.rfind("texture_storage", 0) == 0)
+      kind = "storage-texture";
+    else if (type.rfind("texture", 0) == 0)
+      kind = "texture";
+    else if (type.rfind("sampler", 0) == 0)
+      kind = "sampler";
     out.insert((*it)[2].str() + ":" + (*it)[1].str() + ":" + kind);
   }
   return out;
@@ -219,18 +232,33 @@ std::set<std::string> reflectedBindings(const slangkit::Artifact& a)
 {
   using slangkit::BindingKind;
   std::set<std::string> out;
-  for (const auto& b : a.bindings) {
+  for (const auto& b : a.bindings)
+  {
     if (!b.used)
       continue;
     const char* kind = "other";
-    switch (b.kind) {
-      case BindingKind::UniformBuffer: kind = "uniform"; break;
-      case BindingKind::ReadOnlyStorageBuffer: kind = "ro-storage"; break;
-      case BindingKind::StorageBuffer: kind = "storage"; break;
-      case BindingKind::SampledTexture: kind = "texture"; break;
-      case BindingKind::StorageTexture: kind = "storage-texture"; break;
-      case BindingKind::Sampler: kind = "sampler"; break;
-      default: break;
+    switch (b.kind)
+    {
+      case BindingKind::UniformBuffer:
+        kind = "uniform";
+        break;
+      case BindingKind::ReadOnlyStorageBuffer:
+        kind = "ro-storage";
+        break;
+      case BindingKind::StorageBuffer:
+        kind = "storage";
+        break;
+      case BindingKind::SampledTexture:
+        kind = "texture";
+        break;
+      case BindingKind::StorageTexture:
+        kind = "storage-texture";
+        break;
+      case BindingKind::Sampler:
+        kind = "sampler";
+        break;
+      default:
+        break;
     }
     out.insert(std::to_string(b.group) + ":" + std::to_string(b.binding) + ":" + kind);
   }
@@ -272,16 +300,18 @@ void run(uint3 id : SV_DispatchThreadID)
 )";
   slangkit::Artifact a = compiler.compileSource(nested);
   const auto* block = byName(a, "actor");
-  const auto* ramp  = byName(a, "actor.material.ramp");
-  const auto* samp  = byName(a, "actor.material.samp");
-  check(block && block->group == 1 && block->binding == 0 && block->kind == BindingKind::UniformBuffer,
+  const auto* ramp = byName(a, "actor.material.ramp");
+  const auto* samp = byName(a, "actor.material.samp");
+  check(
+    block && block->group == 1 && block->binding == 0 && block->kind == BindingKind::UniformBuffer,
     "ParameterBlock opens group 1 with its uniform buffer at binding 0");
-  check(ramp && ramp->group == 1 && ramp->binding == 1 && ramp->kind == BindingKind::SampledTexture &&
-      samp && samp->group == 1 && samp->binding == 2 && samp->kind == BindingKind::Sampler,
+  check(ramp && ramp->group == 1 && ramp->binding == 1 &&
+      ramp->kind == BindingKind::SampledTexture && samp && samp->group == 1 && samp->binding == 2 &&
+      samp->kind == BindingKind::Sampler,
     "resources nested in the block follow its uniform buffer");
   const auto* model = field(block, "model");
   const auto* color = field(block, "color");
-  const auto* tint  = field(block, "material.tint");
+  const auto* tint = field(block, "material.tint");
   const auto* bands = field(block, "material.bands");
   check(model && model->offset == 0 && model->size == 64 && color && color->offset == 64 && tint &&
       tint->offset == 80 && bands && bands->offset == 96 && bands->size == 4,
@@ -290,10 +320,10 @@ void run(uint3 id : SV_DispatchThreadID)
     "nested reflection matches the WGSL declarations exactly");
 
   slangkit::CompileOptions hosted;
-  hosted.reflect         = true;
-  hosted.modules         = { kHostOverrides };
+  hosted.reflect = true;
+  hosted.modules = { kHostOverrides };
   hosted.specializations = { { "IMaterial", "Tint" }, { "IShaderHooks", "Fade" } };
-  slangkit::Artifact h   = compiler.compileProgram(surfaceHost(), hosted);
+  slangkit::Artifact h = compiler.compileProgram(surfaceHost(), hosted);
   check(h && h.bindings.size() == 5 && reflectedBindings(h) == wgslBindings(h.wgsl),
     "a host program's reflection matches its WGSL declarations exactly");
 }
@@ -319,13 +349,15 @@ void run(uint3 id : SV_DispatchThreadID)
 }
 )";
   const std::string dir = std::string(SLANGKIT_TEST_TMP_DIR) + "/cache-dimensions";
-  std::error_code   ec;
+  std::error_code ec;
   std::filesystem::remove_all(dir, ec);
-  for (int pass = 0; pass < 2; ++pass) {
+  for (int pass = 0; pass < 2; ++pass)
+  {
     slangkit::Compiler c;
     c.setCacheDirectory(dir);
     slangkit::Artifact a = c.compileSource(src);
-    auto dim = [&a](const char* name) {
+    auto dim = [&a](const char* name)
+    {
       const auto* b = byName(a, name);
       return b ? b->viewDimension : TextureDimension::None;
     };
@@ -394,7 +426,7 @@ public struct ToonMaterial : ITestMaterial {
   custom.specializations = { { "ITestMaterial", "ToonMaterial" } };
   slangkit::Artifact t = compiler.compileSource(shader, {}, custom);
   const auto* block = byName(t, "actor");
-  const auto* ramp  = byName(t, "actor.material.ramp");
+  const auto* ramp = byName(t, "actor.material.ramp");
   check(t && ramp && ramp->group == 1 && ramp->binding == 1 &&
       ramp->kind == BindingKind::SampledTexture && field(block, "material.tint") &&
       field(block, "material.bands") && reflectedBindings(t) == wgslBindings(t.wgsl),
@@ -443,10 +475,11 @@ public struct UnitLight : ITestLight { public float scale() { return 1.f; } };
   slangkit::CompileOptions edited;
   edited.modules = { shadingV2 };
   slangkit::Artifact v2 = compiler.compileSource(shader, {}, edited);
-  check(v2 && v2.wgsl != defaults.wgsl,
-    "a module redefined with new source is recompiled, not reused");
+  check(
+    v2 && v2.wgsl != defaults.wgsl, "a module redefined with new source is recompiled, not reused");
   if (!v2 || v2.wgsl == defaults.wgsl)
-    std::printf("v2 ok=%d same=%d\n%s", (int)static_cast<bool>(v2), (int)(v2.wgsl == defaults.wgsl), v2.diagnostics.c_str());
+    std::printf("v2 ok=%d same=%d\n%s", (int)static_cast<bool>(v2), (int)(v2.wgsl == defaults.wgsl),
+      v2.diagnostics.c_str());
   check(compiler.compileSource(shader, {}, base).wgsl == defaults.wgsl,
     "switching back to the original module source works");
 
@@ -457,7 +490,8 @@ public struct UnitLight : ITestLight { public float scale() { return 1.f; } };
     "library module names are reserved");
 
   slangkit::Artifact again = compiler.compileSource(shader, {}, custom);
-  check(again.fromCache && again.wgsl == t.wgsl && !compiler.compileSource(shader, {}, base).wgsl.empty(),
+  check(again.fromCache && again.wgsl == t.wgsl &&
+      !compiler.compileSource(shader, {}, base).wgsl.empty(),
     "specializations are part of the cache key");
 }
 
@@ -488,10 +522,10 @@ public struct ToonLighting : ILightingModel {
 };
 )";
   slangkit::CompileOptions striped;
-  striped.modules         = { stripes };
+  striped.modules = { stripes };
   striped.specializations = { { "IMaterial", "StripedMaterial" } };
   const slangkit::Program host = surfaceHost();
-  slangkit::Artifact      r    = compiler.compileProgram(host, striped);
+  slangkit::Artifact r = compiler.compileProgram(host, striped);
   const auto* block = byName(r, "shading");
   check(r && r.source == slangkit::ArtifactSource::Slang && block && block->group == 1 &&
       block->kind == BindingKind::UniformBuffer && field(block, "material.stripeColor") &&
@@ -507,7 +541,7 @@ public struct ToonLighting : ILightingModel {
   check(group0 == 3, "the override leaves the host's 3 group-0 bindings intact");
 
   slangkit::CompileOptions toon;
-  toon.modules         = { stripes };
+  toon.modules = { stripes };
   toon.specializations = { { "ILightingModel", "ToonLighting" } };
   slangkit::Artifact p = compiler.compileProgram(host, toon);
   check(p && p.wgsl != compiler.compileSource(host.source).wgsl && !byName(p, "shading"),
@@ -551,21 +585,23 @@ public struct Cutout : ISurfaceOutput {
   public float depth(float d, SurfaceSample s) { return d * 0.5f; }
 };
 )";
-  for (const char* shader : { "the host" }) {
+  for (const char* shader : { "the host" })
+  {
     slangkit::CompileOptions o;
-    o.modules         = { stages };
+    o.modules = { stages };
     o.specializations = { { "IVertexModifier", "Wobble" }, { "INormalModifier", "Bumps" },
       { "ISurfaceOutput", "Cutout" } };
     slangkit::Artifact a = compiler.compileProgram(surfaceHost(), o);
-    const auto* block    = byName(a, "shading");
-    size_t      group0   = 0;
+    const auto* block = byName(a, "shading");
+    size_t group0 = 0;
     for (const auto& b : a.bindings)
       group0 += b.group == 0 ? 1 : 0;
     check(a && block && block->kind == BindingKind::UniformBuffer &&
         field(block, "vertex.amplitude") && field(block, "normal.strength") &&
         field(block, "output.cutoff") && group0 == 3 &&
         reflectedBindings(a) == wgslBindings(a.wgsl),
-      (std::string(shader) + " takes vertex, normal, and output overrides with parameters").c_str());
+      (std::string(shader) + " takes vertex, normal, and output overrides with parameters")
+        .c_str());
     if (!a)
       std::printf("%s", a.diagnostics.c_str());
   }
@@ -622,17 +658,16 @@ public struct Ramp : IShaderHooks {
 };
 )";
   slangkit::Artifact plain = compiler.compileSource(host);
-  check(plain && !byName(plain, "hookBlock"),
-    "the default hooks are no-ops and bind nothing");
+  check(plain && !byName(plain, "hookBlock"), "the default hooks are no-ops and bind nothing");
   if (!plain)
     std::printf("%s", plain.diagnostics.c_str());
 
   slangkit::CompileOptions o;
-  o.modules         = { hooks };
+  o.modules = { hooks };
   o.specializations = { { "IShaderHooks", "Ramp" } };
   slangkit::Artifact a = compiler.compileSource(host, {}, o);
   const auto* block = byName(a, "hookBlock");
-  const auto* ramp  = byName(a, "hookBlock.hooks.ramp");
+  const auto* ramp = byName(a, "hookBlock.hooks.ramp");
   check(a && block && block->kind == BindingKind::UniformBuffer && field(block, "hooks.tint") &&
       ramp && ramp->kind == BindingKind::SampledTexture && a.wgsl != plain.wgsl &&
       reflectedBindings(a) == wgslBindings(a.wgsl),
@@ -648,10 +683,11 @@ public struct Ramp : IShaderHooks {
     "fields report their type and user attributes");
 
   const std::string dir = std::string(SLANGKIT_TEST_TMP_DIR) + "/cache-attributes";
-  std::error_code   ec;
+  std::error_code ec;
   std::filesystem::remove_all(dir, ec);
   bool cached = false;
-  for (int pass = 0; pass < 2; ++pass) {
+  for (int pass = 0; pass < 2; ++pass)
+  {
     slangkit::Compiler c;
     c.setCacheDirectory(dir);
     slangkit::Artifact r = c.compileSource(host, {}, o);
@@ -668,16 +704,16 @@ void testHostHooks(slangkit::Compiler& compiler)
   using slangkit::BindingKind;
   const slangkit::Program host = surfaceHost();
   slangkit::CompileOptions hooksOnly;
-  hooksOnly.modules         = { kHostOverrides };
+  hooksOnly.modules = { kHostOverrides };
   hooksOnly.specializations = { { "IShaderHooks", "Fade" } };
-  slangkit::Artifact a      = compiler.compileProgram(host, hooksOnly);
-  const auto*        h      = byName(a, "hookBlock");
+  slangkit::Artifact a = compiler.compileProgram(host, hooksOnly);
+  const auto* h = byName(a, "hookBlock");
 
   slangkit::CompileOptions both = hooksOnly;
   both.specializations.push_back({ "IMaterial", "Tint" });
   slangkit::Artifact b = compiler.compileProgram(host, both);
-  const auto*        s = byName(b, "shading");
-  const auto*        g = byName(b, "hookBlock");
+  const auto* s = byName(b, "shading");
+  const auto* g = byName(b, "hookBlock");
   check(a && h && h->kind == BindingKind::UniformBuffer && field(h, "hooks.amount") && b && s &&
       g && s->group == 1 && g->group == 2 && field(s, "material.tint") &&
       reflectedBindings(b) == wgslBindings(b.wgsl),
@@ -697,7 +733,7 @@ void testLibrarySources()
     "library modules and their sources are available");
 
   const std::string dir = std::string(SLANGKIT_TEST_TMP_DIR) + "/library";
-  std::error_code   ec;
+  std::error_code ec;
   std::filesystem::remove_all(dir, ec);
   bool all = Compiler::writeLibraryModules(dir);
   for (const auto& module : modules)
@@ -715,7 +751,7 @@ void cached(uint3 id : SV_DispatchThreadID) { data[id.x] = data[id.x] + 1.f; }
 )";
   {
     slangkit::Compiler c;
-    slangkit::Artifact first  = c.compileSource(src);
+    slangkit::Artifact first = c.compileSource(src);
     slangkit::Artifact second = c.compileSource(src);
     check(first && !first.fromCache && second.fromCache && second.wgsl == first.wgsl &&
         second.bindings.size() == first.bindings.size(),
@@ -723,7 +759,7 @@ void cached(uint3 id : SV_DispatchThreadID) { data[id.x] = data[id.x] + 1.f; }
   }
 
   const std::string dir = std::string(SLANGKIT_TEST_TMP_DIR) + "/cache";
-  std::error_code   ec;
+  std::error_code ec;
   std::filesystem::remove_all(dir, ec);
 
   std::string firstWGSL;
@@ -731,12 +767,13 @@ void cached(uint3 id : SV_DispatchThreadID) { data[id.x] = data[id.x] + 1.f; }
     slangkit::Compiler a;
     a.setCacheDirectory(dir);
     slangkit::Artifact r = a.compileSource(src);
-    firstWGSL            = r.wgsl;
+    firstWGSL = r.wgsl;
     check(r && !r.fromCache, "first compile with a disk cache misses");
   }
   size_t entries = 0;
   std::filesystem::path entry;
-  for (const auto& f : std::filesystem::directory_iterator(dir)) {
+  for (const auto& f : std::filesystem::directory_iterator(dir))
+  {
     ++entries;
     entry = f.path();
   }
@@ -756,7 +793,8 @@ void cached(uint3 id : SV_DispatchThreadID) { data[id.x] = data[id.x] + 1.f; }
     reflect.reflect = true;
     b.compileProgram(surfaceHost(), reflect);
     slangkit::Artifact again = b.compileProgram(surfaceHost(), reflect);
-    check(again.fromCache && !again.bindings.empty(), "reflected programs are cached with bindings");
+    check(
+      again.fromCache && !again.bindings.empty(), "reflected programs are cached with bindings");
   }
 
   {
@@ -775,7 +813,8 @@ void cached(uint3 id : SV_DispatchThreadID) { data[id.x] = data[id.x] + 1.f; }
     slangkit::CompileOptions withPath;
     withPath.searchPaths = { SLANGKIT_TEST_TMP_DIR };
     c.compileSource(src, {}, withPath);
-    check(!c.compileSource(src, {}, withPath).fromCache, "compiles with search paths are not cached");
+    check(
+      !c.compileSource(src, {}, withPath).fromCache, "compiles with search paths are not cached");
   }
 }
 
@@ -810,7 +849,7 @@ void testFieldShapes(slangkit::Compiler& compiler)
 {
   using slangkit::ScalarType;
   slangkit::Artifact a = compiler.compileSource(kShapes);
-  const auto*        p = byName(a, "params");
+  const auto* p = byName(a, "params");
   check(hasShape(field(p, "f"), ScalarType::Float32, 1, 1, 4) &&
       hasShape(field(p, "v3"), ScalarType::Float32, 3, 1, 12) &&
       hasShape(field(p, "v4"), ScalarType::Float32, 4, 1, 16) &&
@@ -832,14 +871,16 @@ void testFieldShapes(slangkit::Compiler& compiler)
     std::printf("%s", a.diagnostics.c_str());
 
   const std::string dir = std::string(SLANGKIT_TEST_TMP_DIR) + "/cache-shapes";
-  std::error_code   ec;
+  std::error_code ec;
   std::filesystem::remove_all(dir, ec);
   bool cached = false;
-  for (int pass = 0; pass < 2; ++pass) {
+  for (int pass = 0; pass < 2; ++pass)
+  {
     slangkit::Compiler c;
     c.setCacheDirectory(dir);
     slangkit::Artifact r = c.compileSource(kShapes);
-    cached = r.fromCache && hasShape(field(byName(r, "params"), "am"), ScalarType::Float32, 3, 6, 16);
+    cached =
+      r.fromCache && hasShape(field(byName(r, "params"), "am"), ScalarType::Float32, 3, 6, 16);
   }
   check(cached, "field shapes survive the disk cache");
   std::filesystem::remove_all(dir, ec);
@@ -869,19 +910,19 @@ void setEnv(const char* name, const char* value)
 void testReproducer()
 {
   namespace fs = std::filesystem;
-  const fs::path  dir = fs::path(SLANGKIT_TEST_TMP_DIR) / "dump";
+  const fs::path dir = fs::path(SLANGKIT_TEST_TMP_DIR) / "dump";
   std::error_code ec;
   fs::remove_all(dir, ec);
 
   slangkit::Compiler compiler;
   compiler.setDumpDirectory(dir.string());
   slangkit::CompileOptions o;
-  o.modules         = { kPaint };
+  o.modules = { kPaint };
   o.specializations = { { "IShaderHooks", "Paint" } };
-  o.label           = "host paint/1";
+  o.label = "host paint/1";
   slangkit::Artifact painted = compiler.compileProgram(surfaceHost(), o);
-  const fs::path     bundle  = dir / "host-paint-1";
-  const std::string  options = readFile((bundle / "options.txt").string());
+  const fs::path bundle = dir / "host-paint-1";
+  const std::string options = readFile((bundle / "options.txt").string());
   check(painted && options.find("label host paint/1\n") != std::string::npos &&
       options.find("specialize IShaderHooks=Paint\n") != std::string::npos &&
       readFile((bundle / "program.slang").string()) == surfaceHost().source &&
@@ -891,7 +932,7 @@ void testReproducer()
     "a labeled compile writes a bundle named after its label");
 
   slangkit::Reproducer r;
-  std::string          error;
+  std::string error;
   slangkit::Compiler fresh;
   check(slangkit::readReproducer(bundle.string(), r, error) && r.programModules.empty() &&
       r.options.label == o.label && r.options.modules == o.modules &&
@@ -900,7 +941,7 @@ void testReproducer()
     "a program bundle replays to the same WGSL");
 
   slangkit::Artifact shapes = compiler.compileSource(kShapes);
-  fs::path           unlabeled;
+  fs::path unlabeled;
   for (const auto& entry : fs::directory_iterator(dir))
     if (entry.path().filename().string().rfind("compile-", 0) == 0)
       unlabeled = entry.path();
@@ -920,7 +961,7 @@ void testReproducer()
   fs::remove_all(envDir, ec);
   setEnv("SLANGKIT_DUMP_DIR", envDir.string().c_str());
   slangkit::Compiler fromEnv;
-  slangkit::CompileOptions   labeled;
+  slangkit::CompileOptions labeled;
   labeled.label = "from-env";
   fromEnv.compileSource(kShapes, {}, labeled);
   setEnv("SLANGKIT_DUMP_DIR", nullptr);
@@ -934,7 +975,7 @@ void testReproducer()
 void testProgramWithoutSlang(slangkit::Compiler& compiler)
 {
   const slangkit::Program p = surfaceHost();
-  slangkit::Artifact      a = compiler.compileProgram(p);
+  slangkit::Artifact a = compiler.compileProgram(p);
   check(a && a.source == slangkit::ArtifactSource::Precompiled && a.wgsl == p.precompiled[0].wgsl,
     "a plain program request returns its precompiled artifact");
   slangkit::CompileOptions labeled;
@@ -949,20 +990,21 @@ void testProgram(slangkit::Compiler& compiler)
   const slangkit::Program p = surfaceHost();
 
   slangkit::CompileOptions spirv;
-  spirv.target         = slangkit::Target::SPIRV;
+  spirv.target = slangkit::Target::SPIRV;
   slangkit::Artifact s = compiler.compileProgram(p, spirv);
   check(s && s.source == slangkit::ArtifactSource::Slang && !s.spirv.empty(),
     "a target without a precompiled artifact compiles with Slang");
 
   slangkit::CompileOptions reflect;
-  reflect.reflect      = true;
+  reflect.reflect = true;
   slangkit::Artifact r = compiler.compileProgram(p, reflect);
   check(r && r.source == slangkit::ArtifactSource::Slang &&
       r.wgsl.find("fn fragmentMain") != std::string::npos &&
       r.wgsl.find("fn vertexMain") != std::string::npos,
     "a reflected program request compiles with Slang");
 
-  for (const auto& variant : { std::make_pair("define", 0), std::make_pair("specialization", 1) }) {
+  for (const auto& variant : { std::make_pair("define", 0), std::make_pair("specialization", 1) })
+  {
     slangkit::CompileOptions o;
     if (variant.second == 0)
       o.defines = { { "UNUSED", "1" } };
@@ -974,20 +1016,21 @@ void testProgram(slangkit::Compiler& compiler)
   }
 
   slangkit::Program helper;
-  helper.name    = "with_helper";
+  helper.name = "with_helper";
   helper.modules = { "module host_util;\npublic float brighten(float x) { return 2.f * x; }\n" };
-  helper.source  = R"(
+  helper.source = R"(
 import host_util;
 [vk::binding(0, 0)] RWStructuredBuffer<float> data;
 [shader("compute")] [numthreads(64, 1, 1)]
 void main(uint3 id : SV_DispatchThreadID) { data[id.x] = brighten(data[id.x]); }
 )";
   slangkit::CompileOptions user;
-  user.modules = { "module user_util;\nimport host_util;\npublic float twice(float x) { return brighten(brighten(x)); }\n" };
+  user.modules = { "module user_util;\nimport host_util;\npublic float twice(float x) { return "
+                   "brighten(brighten(x)); }\n" };
   check(static_cast<bool>(compiler.compileProgram(helper, user)),
     "program modules load before user modules, which can import them");
 
-  const fs::path  dir = fs::path(SLANGKIT_TEST_TMP_DIR) / "dump-program";
+  const fs::path dir = fs::path(SLANGKIT_TEST_TMP_DIR) / "dump-program";
   std::error_code ec;
   fs::remove_all(dir, ec);
   slangkit::Compiler dumping;
@@ -1000,12 +1043,12 @@ void main(uint3 id : SV_DispatchThreadID) { data[id.x] = brighten(data[id.x]); }
       !fs::exists(bundle / "module1.slang"),
     "a program's bundle is named after the program and keeps its modules apart from the user's");
   slangkit::Reproducer bundled;
-  std::string          error;
-  slangkit::Program    replayed;
-  const bool           read = slangkit::readReproducer(bundle.string(), bundled, error);
-  replayed.source           = bundled.source;
-  replayed.modules          = bundled.programModules;
-  replayed.entryPoints      = bundled.entryPoints;
+  std::string error;
+  slangkit::Program replayed;
+  const bool read = slangkit::readReproducer(bundle.string(), bundled, error);
+  replayed.source = bundled.source;
+  replayed.modules = bundled.programModules;
+  replayed.entryPoints = bundled.entryPoints;
   check(read && bundled.programModules == helper.modules &&
       bundled.options.modules == user.modules &&
       static_cast<bool>(compiler.compileProgram(replayed, bundled.options)),
@@ -1034,7 +1077,8 @@ int main()
   slangkit::Compiler compiler;
   testProgramWithoutSlang(compiler);
 
-  if (slangkit::Compiler::slangAvailable()) {
+  if (slangkit::Compiler::slangAvailable())
+  {
     testProgram(compiler);
     testSlang(compiler);
     testOptions(compiler);
@@ -1049,7 +1093,9 @@ int main()
     testHostHooks(compiler);
     testCache();
     testReproducer();
-  } else {
+  }
+  else
+  {
     std::printf("SKIP: Slang unavailable\n");
   }
   testDisableEnv(compiler);
