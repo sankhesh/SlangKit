@@ -61,6 +61,10 @@ if(TARGET skc)
       ${_data}/fragment_host.slang -m ${_data}/nonuniform_hooks.slang -s IShaderHooks=Sparkle
       --tint ${SLANGKIT_TINT_EXECUTABLE})
   endif()
+  add_test(NAME SlangKit.SiteExamples
+    COMMAND "${CMAKE_COMMAND}" "-DTOOL=$<TARGET_FILE:skc>" "-DEMULATOR=${_emulator}"
+      "-DSITE=${PROJECT_SOURCE_DIR}/site" "-DWORK=${CMAKE_CURRENT_BINARY_DIR}/site"
+      -P "${CMAKE_CURRENT_SOURCE_DIR}/CheckSiteExamples.cmake")
   add_test(NAME SlangKit.skc.Replay
     COMMAND "${CMAKE_COMMAND}" "-DTOOL=$<TARGET_FILE:skc>" "-DEMULATOR=${_emulator}"
       "-DDATA=${_data}"

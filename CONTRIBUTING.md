@@ -68,6 +68,9 @@ Add or update a test with every change in behavior.
   later run replays it.
 - `js/test.mjs` covers the JavaScript module. It runs with the other tests
   in a build configured with `emcmake cmake`, where every test runs in node.
+- `SlangKit.SiteExamples` compiles every example on the playground page
+  against the page's program, so a change to a shared module cannot break the
+  page unnoticed. A new example goes in `site/examples/index.json`.
 - `python/tests` covers the Python package. Run it against any install with
   `SLANGKIT_ROOT=<prefix> PYTHONPATH=python python -m unittest discover -s python/tests`,
   or against a wheel after `pip install .`.

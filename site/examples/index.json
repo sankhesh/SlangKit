@@ -1,0 +1,20 @@
+[
+  { "file": "dim.slang", "title": "Dim", "hook": "lit",
+    "values": { "hooks.amount": 0.6 } },
+  { "file": "rim.slang", "title": "Rim light", "hook": "lit",
+    "values": { "hooks.rimColor": [0.35, 0.75, 1.0], "hooks.sharpness": 3, "hooks.strength": 1.4 } },
+  { "file": "toon.slang", "title": "Toon", "hook": "lit",
+    "values": { "hooks.bands": 4, "hooks.outline": 0.25, "hooks.outlineColor": [0.06, 0.05, 0.09] } },
+  { "file": "stripes.slang", "title": "Stripes", "hook": "clip and color",
+    "values": { "hooks.count": 12, "hooks.gap": 0.35, "hooks.stripeColor": [0.95, 0.55, 0.2], "hooks.insideColor": [0.2, 0.45, 0.9] } },
+  { "file": "cutaway.slang", "title": "Cutaway", "hook": "clip and color",
+    "values": { "hooks.plane": 0.25, "hooks.insideColor": [0.9, 0.3, 0.3] } },
+  { "file": "contours.slang", "title": "Contours", "hook": "color",
+    "values": { "hooks.low": [0.12, 0.25, 0.75], "hooks.high": [0.98, 0.85, 0.25], "hooks.contours": 10, "hooks.lineWidth": 0.12 } },
+  { "file": "wobble.slang", "title": "Wobble", "hook": "vertex and color",
+    "values": { "hooks.amplitude": 0.08, "hooks.waves": 4, "hooks.speed": 2.5, "hooks.crestColor": [1.0, 0.85, 0.3] } },
+  { "file": "ripple.slang", "title": "Ripple", "hook": "normal",
+    "values": { "hooks.depth": 0.3, "hooks.rings": 14 } },
+  { "file": "grade.slang", "title": "Grade", "hook": "output",
+    "values": { "hooks.exposure": 0.3, "hooks.saturation": 1.4, "hooks.tint": [1.0, 0.92, 0.8] } }
+]

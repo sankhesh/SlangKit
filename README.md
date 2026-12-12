@@ -15,6 +15,10 @@ reflection exposes its parameters for uniform packing and application
 controls. Start with a color adjustment, then explore your own materials
 and lighting models.
 
+The [playground](https://sankhesh.github.io/SlangKit/) runs SlangKit and the
+Slang compiler in the browser: edit a hook and watch a WebGPU renderer pick
+it up, with controls drawn from the hook's reflected parameters.
+
 Two renderers use it:
 
 - VTK's WebGPU backend. The integration is under review as a series of merge
@@ -171,6 +175,11 @@ default 16 MB. `SLANGKIT_USE_SLANG=OFF` still builds the small library that
 serves only precompiled programs.
 
 ### Use it from JavaScript
+
+`site/` holds the playground, a small WebGPU renderer that uses this module.
+`cmake --build build-wasm --target SlangKitSite` puts the page and the module
+together in `build-wasm/site`; serve that directory with any static file
+server, for example `python -m http.server -d build-wasm/site`.
 
 The build also produces `slangkit.mjs` and `slangkit.wasm`, installed with
 their TypeScript declarations under `share/SlangKit/js`. They give a web
