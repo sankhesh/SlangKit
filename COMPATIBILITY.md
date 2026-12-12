@@ -139,3 +139,7 @@ The minimum requirements are CMake 3.21 and a C++17 compiler.
 The Python package needs Python 3.9 or newer. Its wheels follow the
 platforms above: glibc 2.28 on Linux, and on macOS the version Slang's
 prebuilt libraries require, which is macOS 26 for Slang 2026.13.1.
+
+A wheel that links against the SlangKit in the `slangkit` package depends on
+its ABI, so until 1.0 it must require the minor version it was built
+against, for example `slangkit==0.1.*`.
