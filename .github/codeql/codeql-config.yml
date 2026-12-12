@@ -1,0 +1,15 @@
+# Copyright 2026 Sankhesh Jhaveri
+# SPDX-License-Identifier: BSD-3-Clause
+
+name: SlangKit
+
+queries:
+  - uses: security-and-quality
+
+# skc and the reproducer read and write the paths their caller names, and skc runs the tint its
+# caller names. That is their job, so these two queries flag every use of them.
+query-filters:
+  - exclude:
+      id:
+        - cpp/path-injection
+        - cpp/uncontrolled-process-operation
