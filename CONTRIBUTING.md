@@ -60,6 +60,9 @@ Add or update a test with every change in behavior.
   A new shared module or entry point should get a host program there.
 - `tests/package` builds the README example against an installed SlangKit.
   Keep it in step with the README.
+- `python/tests` covers the Python package. Run it against any install with
+  `SLANGKIT_ROOT=<prefix> PYTHONPATH=python python -m unittest discover -s python/tests`,
+  or against a wheel after `pip install .`.
 
 ## Code style
 

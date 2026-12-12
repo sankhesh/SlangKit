@@ -1,0 +1,81 @@
+# Copyright 2026 Sankhesh Jhaveri
+# SPDX-License-Identifier: BSD-3-Clause
+
+[build-system]
+requires = ["scikit-build-core>=0.11"]
+build-backend = "scikit_build_core.build"
+
+[project]
+name = "slangkit"
+dynamic = ["version"]
+description = "Typed shader customization for WebGPU renderers, built on Slang"
+readme = "python/README.md"
+requires-python = ">=3.9"
+license = "BSD-3-Clause AND Apache-2.0 WITH LLVM-exception"
+license-files = ["LICENSE"]
+authors = [{ name = "Sankhesh Jhaveri" }]
+keywords = ["slang", "shader", "webgpu", "wgsl", "spirv", "vtk"]
+classifiers = [
+  "Development Status :: 3 - Alpha",
+  "Intended Audience :: Developers",
+  "Operating System :: MacOS",
+  "Operating System :: Microsoft :: Windows",
+  "Operating System :: POSIX :: Linux",
+  "Programming Language :: C++",
+  "Programming Language :: Python :: 3",
+  "Topic :: Multimedia :: Graphics :: 3D Rendering",
+  "Topic :: Software Development :: Compilers",
+]
+
+[project.urls]
+Homepage = "https://github.com/sankhesh/SlangKit"
+Source = "https://github.com/sankhesh/SlangKit"
+Issues = "https://github.com/sankhesh/SlangKit/issues"
+Changelog = "https://github.com/sankhesh/SlangKit/blob/main/CHANGELOG.md"
+
+[project.scripts]
+skc = "slangkit._skc:main"
+
+[project.entry-points."cmake.prefix"]
+slangkit = "slangkit"
+
+[tool.scikit-build]
+minimum-version = "build-system.requires"
+cmake.version = ">=3.21"
+cmake.build-type = "Release"
+wheel.py-api = "py3"
+wheel.packages = ["python/slangkit"]
+wheel.install-dir = "slangkit"
+sdist.exclude = [
+  ".github",
+  ".cursorrules",
+  ".windsurfrules",
+  "AGENTS.md",
+  "CLAUDE.md",
+  "GEMINI.md",
+  "memories",
+  "memory",
+]
+
+[tool.scikit-build.cmake.define]
+SLANGKIT_BUILD_TESTING = "OFF"
+SLANGKIT_BUILD_TOOLS = "ON"
+
+[tool.scikit-build.metadata.version]
+provider = "scikit_build_core.metadata.regex"
+input = "CMakeLists.txt"
+regex = '(?m)^\s*VERSION (?P<value>\d+\.\d+\.\d+)$'
+
+[tool.cibuildwheel]
+build = "cp312-*"
+skip = "*-musllinux_*"
+build-frontend = "build"
+archs = "auto64"
+test-command = "python -m unittest discover -s {project}/python/tests -v"
+
+[tool.cibuildwheel.linux]
+manylinux-x86_64-image = "manylinux_2_28"
+manylinux-aarch64-image = "manylinux_2_28"
+
+[tool.cibuildwheel.macos]
+environment = { MACOSX_DEPLOYMENT_TARGET = "26.0" }
