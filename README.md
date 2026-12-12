@@ -1,5 +1,9 @@
 # SlangKit
 
+[![CI](https://github.com/sankhesh/SlangKit/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/sankhesh/SlangKit/actions/workflows/ci.yml)
+[![CodeQL](https://github.com/sankhesh/SlangKit/actions/workflows/codeql.yml/badge.svg?branch=main)](https://github.com/sankhesh/SlangKit/actions/workflows/codeql.yml)
+[![License](https://img.shields.io/badge/license-BSD--3--Clause-blue.svg)](LICENSE)
+
 SlangKit brings typed shader customization to WebGPU renderers. Write a
 material, try a new lighting model, or add a shader hook in
 [Slang](https://shader-slang.org); SlangKit compiles the program to WGSL or
@@ -28,6 +32,7 @@ own WebGPU implementation, making SlangKit easy to fit into an existing
 rendering backend.
 
 > **Note:** SlangKit is at version 0.1.0, and its API may change before 1.0.
+> [COMPATIBILITY.md](COMPATIBILITY.md) describes what is versioned and how.
 > Slang's WGSL target is
 > [marked experimental](https://github.com/shader-slang/slang#readme) upstream.
 
@@ -75,7 +80,8 @@ a BRDF, so a Lambertian model divides it by π, as `LambertLighting` does;
 
 Each interface module exports a version constant (`kShadingInterfaceVersion`,
 `kHooksInterfaceVersion`, `kSurfaceInterfaceVersion`, `kVolumeInterfaceVersion`,
-`kIntersectInterfaceVersion`).
+`kIntersectInterfaceVersion`), incremented when a change can break an
+existing implementation or change what it computes.
 
 The intersection functions take a ray with a unit direction and keep the
 closest hit: each one updates `Hit` only when it finds a hit nearer than both
@@ -87,7 +93,14 @@ plane.
 
 SlangKit needs CMake 3.21 or newer and a C++17 compiler. It looks for Slang
 with `find_package(Slang)`; if that fails, CMake downloads the Slang 2026.13.1
-release for macOS (arm64 or x86_64), Linux x86_64 or Windows x86_64.
+release and verifies its SHA-256 hash. Prebuilt Slang is available for the
+platforms CI builds and tests on every pull request:
+
+| Platform | Architectures | Compiler in CI |
+| --- | --- | --- |
+| Linux | x86_64, aarch64 | GCC, and Clang with sanitizers |
+| macOS | arm64, x86_64 | Apple Clang |
+| Windows | x86_64, arm64 | MSVC |
 
 ```sh
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
@@ -95,6 +108,10 @@ cmake --build build
 ctest --test-dir build
 cmake --install build --prefix /path/to/install
 ```
+
+The install holds the headers, the shared library with the Slang runtime it
+needs, `skc`, the CMake package, the shared module sources, and both licenses
+under `share/SlangKit/licenses`.
 
 | Option | Default | Effect |
 | --- | --- | --- |
@@ -113,6 +130,9 @@ renderers use precompiled programs and can't compile user modules at run time.
 find_package(SlangKit 0.1 REQUIRED)
 target_link_libraries(my_renderer PRIVATE SlangKit::SlangKit)
 ```
+
+Until 1.0 a version request matches only its own minor version, so this
+accepts 0.1.x.
 
 Or fetch it at a commit, as anari-webgpu does:
 
@@ -274,7 +294,20 @@ skc --replay /tmp/slangkit-dumps/compile-42ae86a615844535 -o -
 | `SLANGKIT_DISABLE_SLANG` | `1` makes the process behave as if Slang were missing: `slangAvailable()` is false, and only precompiled artifacts come back. Useful for testing a renderer's fallback |
 | `SLANGKIT_TINT` | The tint `skc` uses when `--tint` isn't given |
 
+## Contributing
+
+Bug reports, fixes and new shared interfaces are welcome.
+
+- [CONTRIBUTING.md](CONTRIBUTING.md): what belongs in SlangKit, how to build
+  and test a change, and what a pull request needs.
+- [COMPATIBILITY.md](COMPATIBILITY.md): what is versioned, what can change,
+  and the platforms CI covers.
+- [CHANGELOG.md](CHANGELOG.md): changes a renderer could notice.
+- [SECURITY.md](SECURITY.md): how to report a vulnerability, and what
+  SlangKit trusts.
+
 ## License
 
 SlangKit is distributed under the BSD 3-Clause license; see
-[LICENSE](LICENSE).
+[LICENSE](LICENSE). Builds that download Slang redistribute its runtime under
+Slang's own license, which an install places next to SlangKit's.

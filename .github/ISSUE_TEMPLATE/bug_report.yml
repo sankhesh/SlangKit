@@ -1,0 +1,57 @@
+# Copyright 2026 Sankhesh Jhaveri
+# SPDX-License-Identifier: BSD-3-Clause
+
+name: Bug report
+description: A compile failure, wrong reflection or packing, a crash, or a build problem
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what you got instead.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: How to reproduce it
+      description: >
+        The smallest program and module that show the problem, with the skc
+        command line or the CompileOptions you used. For a compile problem
+        inside a renderer, set SLANGKIT_DUMP_DIR, run the application, and
+        attach the bundle it writes. Check the bundle for shader source you
+        cannot share first.
+      render: shell
+    validations:
+      required: true
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: Diagnostics or output
+      description: The text of Artifact::diagnostics, skc's output, or the build log.
+      render: text
+  - type: input
+    id: version
+    attributes:
+      label: SlangKit commit or version
+    validations:
+      required: true
+  - type: input
+    id: platform
+    attributes:
+      label: Platform and compiler
+      placeholder: Ubuntu 24.04 x86_64, GCC 13
+    validations:
+      required: true
+  - type: input
+    id: slang
+    attributes:
+      label: Slang
+      description: The downloaded release, or the version find_package(Slang) found.
+      placeholder: 2026.13.1 (downloaded)
+  - type: input
+    id: renderer
+    attributes:
+      label: Renderer
+      description: VTK, anari-webgpu, your own, or skc alone.

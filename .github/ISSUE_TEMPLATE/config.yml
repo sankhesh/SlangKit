@@ -1,0 +1,11 @@
+# Copyright 2026 Sankhesh Jhaveri
+# SPDX-License-Identifier: BSD-3-Clause
+
+blank_issues_enabled: true
+contact_links:
+  - name: Report a security vulnerability
+    url: https://github.com/sankhesh/SlangKit/security/advisories/new
+    about: Please report vulnerabilities privately, not in a public issue.
+  - name: Slang language or compiler problem
+    url: https://github.com/shader-slang/slang/issues
+    about: Problems that reproduce with slangc alone belong upstream.
