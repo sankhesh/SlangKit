@@ -54,5 +54,9 @@ reads back:
 
 - The Slang release that CMake downloads is pinned by version and verified
   against a SHA-256 hash recorded in `CMakeLists.txt`.
+- Every install carries an SPDX SBOM, `share/SlangKit/SlangKit.spdx.json`,
+  that records that Slang release and hash.
+- Release files come with checksums and a build provenance attestation; see
+  [RELEASING.md](RELEASING.md).
 - GitHub Actions are pinned by commit, and Dependabot proposes their updates.
 - CodeQL analyzes the C++ sources and the workflows on every pull request.

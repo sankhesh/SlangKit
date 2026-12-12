@@ -36,7 +36,7 @@ Every change that a renderer could notice is recorded in
 | `skc` | Options, exit codes, `--reflect` and `--schema` output | SlangKit version |
 | Parameter schema | JSON from `parameterSchema()` and `skc --schema` | SlangKit version |
 | Environment variables | `SLANGKIT_DUMP_DIR`, `SLANGKIT_DISABLE_SLANG`, `SLANGKIT_TINT` | SlangKit version |
-| Install layout | Headers, library, `share/SlangKit/shaders`, `share/SlangKit/licenses`, the CMake package directory | SlangKit version |
+| Install layout | Headers, library, `share/SlangKit/shaders`, `share/SlangKit/licenses`, `share/SlangKit/SlangKit.spdx.json`, the CMake package directory | SlangKit version |
 
 ## ABI
 
@@ -120,6 +120,9 @@ CI builds and tests each of these on every pull request:
 
 Linux x86_64 also runs without Slang and under AddressSanitizer and
 UndefinedBehaviorSanitizer with Clang.
+
+On Linux the downloaded Slang needs glibc 2.28 or newer. Release archives
+are built against that glibc as well.
 
 Emscripten builds without the Slang compiler, so WebAssembly renderers use
 precompiled programs. CI does not cover that build yet.

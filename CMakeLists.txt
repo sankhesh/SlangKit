@@ -3,7 +3,11 @@
 
 cmake_minimum_required(VERSION 3.21)
 
-project(SlangKit VERSION 0.1.0 LANGUAGES CXX)
+project(SlangKit
+  VERSION 0.1.0
+  DESCRIPTION "Typed shader customization for WebGPU renderers, built on Slang"
+  HOMEPAGE_URL "https://github.com/sankhesh/SlangKit"
+  LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -39,8 +43,8 @@ if(SLANGKIT_USE_SLANG AND NOT EMSCRIPTEN)
 
   if(NOT Slang_FOUND)
     set(_SLANG_VER "2026.13.1")
-    set(_SLANG_SHA256_linux_aarch64   "74a3e562fdddb82c6d9aeda0730c854b76177ec49214c2c11a30e73fe65c22ef")
-    set(_SLANG_SHA256_linux_x86_64    "be60aa1883faf47965b6b22b272dc82086f85f6c65a55ede553fc937021b97a0")
+    set(_SLANG_SHA256_linux_aarch64   "d881149ae086a383ab7fe6f913fd7065fae2ef3e7394fbf309fa5a4405c79f7d")
+    set(_SLANG_SHA256_linux_x86_64    "d6cd8e6b4c1347446762b9fe2a05badd47391742944d2ea63fd1d03cf3806ae4")
     set(_SLANG_SHA256_macos_aarch64   "311f40ff0a553eadeb541655d6763e8aa1986d9a4b8987454e188576ad5d24c1")
     set(_SLANG_SHA256_macos_x86_64    "68402ee5c45e98cba8eb1652f25b262f3a0844f6c39a31816d10f2dd76e176a8")
     set(_SLANG_SHA256_windows_aarch64 "d34469404f092b8ac9fd6b11fb6e1bd653ab03b9a8e5cbfb694707b3f08e7f75")
@@ -58,11 +62,20 @@ if(SLANGKIT_USE_SLANG AND NOT EMSCRIPTEN)
     else()
       set(_SLANG_ARCH "x86_64")
     endif()
-    set(_SLANG_ARCHIVE "slang-${_SLANG_VER}-${_SLANG_OS}-${_SLANG_ARCH}.zip")
+    # Slang's glibc 2.28 builds also run on older distributions.
+    set(_SLANG_VARIANT "")
+    if(_SLANG_OS STREQUAL "linux")
+      set(_SLANG_VARIANT "-glibc-2.28")
+    endif()
+    set(_SLANG_ARCHIVE "slang-${_SLANG_VER}-${_SLANG_OS}-${_SLANG_ARCH}${_SLANG_VARIANT}.zip")
+    set(SLANGKIT_SLANG_VERSION "${_SLANG_VER}")
+    set(SLANGKIT_SLANG_URL
+      "https://github.com/shader-slang/slang/releases/download/v${_SLANG_VER}/${_SLANG_ARCHIVE}")
+    set(SLANGKIT_SLANG_SHA256 "${_SLANG_SHA256_${_SLANG_OS}_${_SLANG_ARCH}}")
 
     FetchContent_Declare(slang_dist
-      URL "https://github.com/shader-slang/slang/releases/download/v${_SLANG_VER}/${_SLANG_ARCHIVE}"
-      URL_HASH "SHA256=${_SLANG_SHA256_${_SLANG_OS}_${_SLANG_ARCH}}"
+      URL "${SLANGKIT_SLANG_URL}"
+      URL_HASH "SHA256=${SLANGKIT_SLANG_SHA256}"
       DOWNLOAD_EXTRACT_TIMESTAMP TRUE)
     FetchContent_MakeAvailable(slang_dist)
 
@@ -220,6 +233,9 @@ if(SLANGKIT_SLANG_ENABLED AND DEFINED slang_dist_SOURCE_DIR)
 endif()
 
 install(FILES LICENSE DESTINATION ${CMAKE_INSTALL_DATADIR}/SlangKit/licenses RENAME SlangKit-LICENSE)
+
+include(cmake/SlangKitSbom.cmake)
+install(FILES "${SLANGKIT_SBOM_FILE}" DESTINATION ${CMAKE_INSTALL_DATADIR}/SlangKit)
 
 install(FILES
   "${_PUBLIC_INCLUDE_DIR}/SlangKit.h"
