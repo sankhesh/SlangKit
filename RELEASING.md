@@ -57,6 +57,26 @@ If something is wrong, delete the draft and the tag, fix the problem on
 `main`, and tag again. Once a release is published, do not move its tag: fix
 the problem in a new patch version.
 
+## Publishing the Python package
+
+The Wheels workflow builds one wheel per platform and a source distribution
+on every pull request that touches the package. It publishes only when a
+maintainer runs it by hand from the Actions page and picks a destination:
+
+1. Run it with **testpypi** first, from any branch, and install the result
+   with `pip install --index-url https://test.pypi.org/simple/ slangkit`.
+2. Run it with **pypi** from the release tag. The job refuses to run from
+   anything but a tag.
+
+Both use PyPI's trusted publishing, so the repository holds no token. Before
+the first upload, register the publisher on PyPI and on TestPyPI: owner and
+repository of this project, workflow `wheels.yml`, and environment `pypi` or
+`testpypi`. Create those two environments in the repository settings, and
+require a reviewer on `pypi`.
+
+A version can be uploaded to PyPI only once. If a wheel is wrong, yank the
+release on PyPI and publish a new patch version.
+
 ## Trying the workflow without releasing
 
 The workflow also runs on pull requests that change it or the CMake files,

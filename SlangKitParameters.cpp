@@ -241,6 +241,51 @@ std::vector<std::string> unmatched(const BindingPlan& plan, const std::vector<st
   return result;
 }
 
+namespace
+{
+
+void writeFields(std::ostream& out, const std::vector<UniformField>& fields)
+{
+  out << ", \"fields\": [";
+  for (size_t j = 0; j < fields.size(); ++j)
+  {
+    const UniformField& f = fields[j];
+    out << (j ? "," : "") << "\n      {\"name\": " << quoted(f.name)
+        << ", \"type\": " << quoted(f.type) << ", \"scalar\": " << quoted(scalarName(f.scalar))
+        << ", \"width\": " << f.width << ", \"runs\": " << f.runs << ", \"offset\": " << f.offset
+        << ", \"size\": " << f.size << ", \"stride\": " << f.stride << ", \"attributes\": [";
+    for (size_t k = 0; k < f.attributes.size(); ++k)
+    {
+      const UserAttribute& a = f.attributes[k];
+      out << (k ? ", " : "") << "{\"name\": " << quoted(a.name) << ", \"arguments\": [";
+      for (size_t n = 0; n < a.arguments.size(); ++n)
+        out << (n ? ", " : "") << quoted(a.arguments[n]);
+      out << "]}";
+    }
+    out << "]}";
+  }
+  out << (fields.empty() ? "]}" : "\n    ]}");
+}
+
+}
+
+std::string reflectionJson(const Artifact& artifact)
+{
+  std::ostringstream out;
+  out << "{\n  \"bindings\": [";
+  for (size_t i = 0; i < artifact.bindings.size(); ++i)
+  {
+    const ReflectedBinding& b = artifact.bindings[i];
+    out << (i ? "," : "") << "\n    {\"name\": " << quoted(b.name) << ", \"group\": " << b.group
+        << ", \"binding\": " << b.binding << ", \"kind\": " << quoted(kindName(b.kind))
+        << ", \"dimension\": " << quoted(dimensionName(b.viewDimension))
+        << ", \"used\": " << (b.used ? "true" : "false") << ", \"sizeBytes\": " << b.sizeBytes;
+    writeFields(out, b.fields);
+  }
+  out << (artifact.bindings.empty() ? "]" : "\n  ]") << "\n}\n";
+  return out.str();
+}
+
 std::string parameterSchema(const BindingPlan& plan)
 {
   std::ostringstream out;
@@ -249,26 +294,8 @@ std::string parameterSchema(const BindingPlan& plan)
   {
     const BindingPlan::Block& b = plan.blocks[i];
     out << (i ? "," : "") << "\n    {\"name\": " << quoted(b.name) << ", \"group\": " << b.group
-        << ", \"binding\": " << b.binding << ", \"sizeBytes\": " << b.sizeBytes
-        << ", \"fields\": [";
-    for (size_t j = 0; j < b.fields.size(); ++j)
-    {
-      const UniformField& f = b.fields[j];
-      out << (j ? "," : "") << "\n      {\"name\": " << quoted(f.name)
-          << ", \"type\": " << quoted(f.type) << ", \"scalar\": " << quoted(scalarName(f.scalar))
-          << ", \"width\": " << f.width << ", \"runs\": " << f.runs << ", \"offset\": " << f.offset
-          << ", \"size\": " << f.size << ", \"stride\": " << f.stride << ", \"attributes\": [";
-      for (size_t k = 0; k < f.attributes.size(); ++k)
-      {
-        const UserAttribute& a = f.attributes[k];
-        out << (k ? ", " : "") << "{\"name\": " << quoted(a.name) << ", \"arguments\": [";
-        for (size_t n = 0; n < a.arguments.size(); ++n)
-          out << (n ? ", " : "") << quoted(a.arguments[n]);
-        out << "]}";
-      }
-      out << "]}";
-    }
-    out << (b.fields.empty() ? "]}" : "\n    ]}");
+        << ", \"binding\": " << b.binding << ", \"sizeBytes\": " << b.sizeBytes;
+    writeFields(out, b.fields);
   }
   out << (plan.blocks.empty() ? "]" : "\n  ]") << ",\n  \"resources\": [";
   for (size_t i = 0; i < plan.resources.size(); ++i)

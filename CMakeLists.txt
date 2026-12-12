@@ -209,7 +209,8 @@ install(TARGETS SlangKit
   INCLUDES DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/SlangKit)
 
 # A downloaded Slang is installed nowhere else, so install the parts of its runtime that SlangKit
-# loads. slang-llvm and slang-rt only serve CPU targets.
+# loads. slang-llvm and slang-rt only serve CPU targets. The unversioned names are symbolic links
+# for linking against Slang directly, which a wheel would store as full copies.
 if(SLANGKIT_SLANG_ENABLED AND DEFINED slang_dist_SOURCE_DIR)
   if(WIN32)
     install(DIRECTORY "${slang_dist_SOURCE_DIR}/bin/"
@@ -223,6 +224,8 @@ if(SLANGKIT_SLANG_ENABLED AND DEFINED slang_dist_SOURCE_DIR)
       FILES_MATCHING PATTERN "libslang*"
       PATTERN "libslang-llvm*" EXCLUDE
       PATTERN "libslang-rt*" EXCLUDE
+      PATTERN "libslang${CMAKE_SHARED_LIBRARY_SUFFIX}" EXCLUDE
+      PATTERN "libslang-compiler${CMAKE_SHARED_LIBRARY_SUFFIX}" EXCLUDE
       PATTERN "cmake" EXCLUDE
       PATTERN "pkgconfig" EXCLUDE
       PATTERN "slang-standard-module-*" EXCLUDE)

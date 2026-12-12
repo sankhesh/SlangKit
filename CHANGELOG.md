@@ -19,6 +19,13 @@ are in the Git history.
   that names the Slang release SlangKit was built with and its SHA-256 hash.
 - A release workflow that builds an archive for each platform, with
   checksums and build provenance.
+- `reflectionJson()` returns every reflected binding of an artifact as JSON.
+- `skc --target spirv` writes SPIR-V, `skc --reflect-json` writes the
+  bindings as JSON, and `skc --version` prints the SlangKit and Slang
+  versions.
+- A Python package, `slangkit`: one wheel per platform with the SDK, `skc`
+  and a Python API to compile, reflect and read the parameter schema. Other
+  wheels can link against the SlangKit it carries; see `python/README.md`.
 - `tests/package` builds a consumer against an installed SlangKit.
 - Contributor, security and compatibility documentation.
 
@@ -34,4 +41,10 @@ are in the Git history.
 - The Slang download is verified against a SHA-256 hash.
 - On Linux, SlangKit downloads Slang's glibc 2.28 builds, which also run on
   older distributions.
+- An install no longer includes Slang's unversioned library names
+  (`libslang.so`, `libslang-compiler.so` and their macOS counterparts).
+  SlangKit loads Slang by its versioned name, and Slang is not part of
+  SlangKit's interface.
+- `skc --replay` of a SPIR-V bundle writes the SPIR-V to `-o`. It used to
+  write an empty file.
 - Sources are formatted with VTK's clang-format configuration.

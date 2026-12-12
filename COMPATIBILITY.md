@@ -33,8 +33,9 @@ Every change that a renderer could notice is recorded in
 | C++ ABI | Symbols marked `SLANGKIT_EXPORT` | `SLANGKIT_ABI_VERSION`, the library's `SOVERSION` |
 | CMake package | `find_package(SlangKit)`, target `SlangKit::SlangKit`, the `SLANGKIT_*` options | SlangKit version |
 | Shared Slang modules | Public declarations in `slangkit_*` | Each module's `k*InterfaceVersion` |
-| `skc` | Options, exit codes, `--reflect` and `--schema` output | SlangKit version |
-| Parameter schema | JSON from `parameterSchema()` and `skc --schema` | SlangKit version |
+| `skc` | Options, exit codes, `--reflect`, `--reflect-json` and `--schema` output | SlangKit version |
+| Parameter schema and reflection | JSON from `parameterSchema()`, `reflectionJson()`, `skc --schema` and `skc --reflect-json` | SlangKit version |
+| Python package | The names exported by `slangkit`, `python -m slangkit`, and the SDK layout inside the wheel | SlangKit version |
 | Environment variables | `SLANGKIT_DUMP_DIR`, `SLANGKIT_DISABLE_SLANG`, `SLANGKIT_TINT` | SlangKit version |
 | Install layout | Headers, library, `share/SlangKit/shaders`, `share/SlangKit/licenses`, `share/SlangKit/SlangKit.spdx.json`, the CMake package directory | SlangKit version |
 
@@ -128,3 +129,11 @@ Emscripten builds without the Slang compiler, so WebAssembly renderers use
 precompiled programs. CI does not cover that build yet.
 
 The minimum requirements are CMake 3.21 and a C++17 compiler.
+
+The Python package needs Python 3.9 or newer. Its wheels follow the
+platforms above: glibc 2.28 on Linux, and on macOS the version Slang's
+prebuilt libraries require, which is macOS 26 for Slang 2026.13.1.
+
+A wheel that links against the SlangKit in the `slangkit` package depends on
+its ABI, so until 1.0 it must require the minor version it was built
+against, for example `slangkit==0.1.*`.

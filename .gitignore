@@ -3,6 +3,12 @@
 /bld/
 /out/
 
+# Python packaging
+/dist/
+/wheelhouse/
+__pycache__/
+*.egg-info/
+
 # Local CMake user presets (machine-specific paths) and preset includes
 CMakeUserPresets.json
 cpresets/
