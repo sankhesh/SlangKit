@@ -217,6 +217,8 @@ a disk cache. Keys include program and module sources, entry points, target,
 defines, specialization selections, the reflection flag, Slang version and
 the shared-module source hash. Requests with search paths bypass both caches
 because imported file contents are not included in the artifact cache key.
+Such a request also starts from a new session, since a session keeps the
+modules it imported from files and an edited file would not be read again.
 Disk entries include the full key and are verified when loaded.
 
 ### VTK actor rendering flow

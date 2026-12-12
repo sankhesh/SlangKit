@@ -1034,6 +1034,10 @@ Artifact Compiler::compileText(const std::string& source,
       return cached;
 
     std::string diagnostics;
+    // A session keeps the modules it imported from files, and nothing says when one of those
+    // files changes, so a request with search paths starts from a new one.
+    if (!merged.searchPaths.empty())
+      m_slang->sessions.erase(SlangState::sessionKey(merged));
     auto* ts = m_slang->session(merged, diagnostics);
     if (!ts)
       return failure(merged.target, diagnostics);
