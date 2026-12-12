@@ -249,10 +249,15 @@ configure_package_config_file(
   "${CMAKE_CURRENT_BINARY_DIR}/SlangKitConfig.cmake"
   INSTALL_DESTINATION "${CMAKE_INSTALL_LIBDIR}/cmake/SlangKit")
 
+if(PROJECT_VERSION_MAJOR EQUAL 0)
+  set(_SLANGKIT_COMPATIBILITY SameMinorVersion)
+else()
+  set(_SLANGKIT_COMPATIBILITY SameMajorVersion)
+endif()
 write_basic_package_version_file(
   "${CMAKE_CURRENT_BINARY_DIR}/SlangKitConfigVersion.cmake"
   VERSION ${PROJECT_VERSION}
-  COMPATIBILITY SameMajorVersion)
+  COMPATIBILITY ${_SLANGKIT_COMPATIBILITY})
 
 install(FILES
   "${CMAKE_CURRENT_BINARY_DIR}/SlangKitConfig.cmake"
