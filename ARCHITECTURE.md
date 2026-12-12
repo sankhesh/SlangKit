@@ -300,9 +300,11 @@ version constraint; if no package is found, its build downloads Slang
 2026.13.1. Installed Slang packages can therefore select a different version
 from the download fallback.
 
-`SLANGKIT_USE_SLANG=OFF` builds SlangKit without the compiler. Emscripten
-also uses this mode. Consumers must supply precompiled artifacts for that
-configuration; runtime user-module compilation is unavailable. anari-webgpu
+`SLANGKIT_USE_SLANG=OFF` builds SlangKit without the compiler. Consumers
+must supply precompiled artifacts for that configuration; runtime
+user-module compilation is unavailable. Emscripten builds include the
+compiler by default, as a static library linked against Slang's released
+WebAssembly libraries. anari-webgpu
 owns its precompiled WGSL, while the VTK integration does not yet use
 `Program::precompiled`.
 

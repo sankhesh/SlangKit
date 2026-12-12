@@ -6,19 +6,23 @@ target_link_libraries(SlangKitTestCompiler PRIVATE SlangKit::SlangKit)
 target_compile_definitions(SlangKitTestCompiler
   PRIVATE SLANGKIT_SOURCE_DIR="${PROJECT_SOURCE_DIR}"
           SLANGKIT_TEST_TMP_DIR="${CMAKE_CURRENT_BINARY_DIR}")
+target_link_options(SlangKitTestCompiler PRIVATE ${_SLANGKIT_NODE_LINK_OPTIONS})
 add_test(NAME SlangKit.Compiler COMMAND SlangKitTestCompiler)
 
 add_executable(SlangKitTestParameters TestParameters.cpp)
 target_link_libraries(SlangKitTestParameters PRIVATE SlangKit::SlangKit)
 target_compile_definitions(SlangKitTestParameters PRIVATE SLANGKIT_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
+target_link_options(SlangKitTestParameters PRIVATE ${_SLANGKIT_NODE_LINK_OPTIONS})
 add_test(NAME SlangKit.Parameters COMMAND SlangKitTestParameters)
 
 if(TARGET skc)
   set(_data "${CMAKE_CURRENT_SOURCE_DIR}/data")
+  string(REPLACE ";" "|" _emulator "${CMAKE_CROSSCOMPILING_EMULATOR}")
   function(skc_test name exit_code regex)
     string(REPLACE ";" "|" _args "${ARGN}")
     add_test(NAME SlangKit.skc.${name}
-      COMMAND "${CMAKE_COMMAND}" "-DTOOL=$<TARGET_FILE:skc>" "-DARGS=${_args}"
+      COMMAND "${CMAKE_COMMAND}" "-DTOOL=$<TARGET_FILE:skc>" "-DEMULATOR=${_emulator}"
+        "-DARGS=${_args}"
         "-DEXIT=${exit_code}" "-DREGEX=${regex}" -P "${CMAKE_CURRENT_SOURCE_DIR}/RunTool.cmake")
   endfunction()
 
@@ -58,8 +62,15 @@ if(TARGET skc)
       --tint ${SLANGKIT_TINT_EXECUTABLE})
   endif()
   add_test(NAME SlangKit.skc.Replay
-    COMMAND "${CMAKE_COMMAND}" "-DTOOL=$<TARGET_FILE:skc>" "-DDATA=${_data}"
+    COMMAND "${CMAKE_COMMAND}" "-DTOOL=$<TARGET_FILE:skc>" "-DEMULATOR=${_emulator}"
+      "-DDATA=${_data}"
       "-DWORK=${CMAKE_CURRENT_BINARY_DIR}/replay" -P "${CMAKE_CURRENT_SOURCE_DIR}/ReplayTool.cmake")
+endif()
+
+if(TARGET SlangKitJS)
+  add_test(NAME SlangKit.JS
+    COMMAND ${CMAKE_CROSSCOMPILING_EMULATOR} "${PROJECT_SOURCE_DIR}/js/test.mjs"
+      "$<TARGET_FILE:SlangKitJS>")
 endif()
 
 add_test(NAME SlangKit.Sbom

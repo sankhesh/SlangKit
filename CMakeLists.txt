@@ -27,6 +27,7 @@ set(SLANGKIT_ABI_VERSION 0)
 include(GNUInstallDirs)
 include(CMakePackageConfigHelpers)
 include(FetchContent)
+include(CMakeDependentOption)
 
 # Installed libraries find SlangKit and Slang next to them; skc finds them from bin/.
 if(APPLE)
@@ -48,7 +49,7 @@ if(SLANGKIT_BUILD_FUZZERS)
 endif()
 set(SLANGKIT_SLANG_ENABLED FALSE)
 
-if(SLANGKIT_USE_SLANG AND NOT EMSCRIPTEN)
+if(SLANGKIT_USE_SLANG)
   find_package(Slang QUIET)
 
   if(NOT Slang_FOUND)
@@ -59,8 +60,11 @@ if(SLANGKIT_USE_SLANG AND NOT EMSCRIPTEN)
     set(_SLANG_SHA256_macos_x86_64    "68402ee5c45e98cba8eb1652f25b262f3a0844f6c39a31816d10f2dd76e176a8")
     set(_SLANG_SHA256_windows_aarch64 "d34469404f092b8ac9fd6b11fb6e1bd653ab03b9a8e5cbfb694707b3f08e7f75")
     set(_SLANG_SHA256_windows_x86_64  "fa1c9bcab2cdcd3626f7a1e250dd35d606c1b84745b64627f1dd63fca3746a70")
+    set(_SLANG_SHA256_wasm_libs       "4ed3d21d6c64900c51f2bfc4c419633786a66450401144e1741e1d91645b5171")
 
-    if(APPLE)
+    if(EMSCRIPTEN)
+      set(_SLANG_OS "wasm")
+    elseif(APPLE)
       set(_SLANG_OS "macos")
     elseif(WIN32)
       set(_SLANG_OS "windows")
@@ -78,10 +82,29 @@ if(SLANGKIT_USE_SLANG AND NOT EMSCRIPTEN)
       set(_SLANG_VARIANT "-glibc-2.28")
     endif()
     set(_SLANG_ARCHIVE "slang-${_SLANG_VER}-${_SLANG_OS}-${_SLANG_ARCH}${_SLANG_VARIANT}.zip")
+    set(SLANGKIT_SLANG_SHA256 "${_SLANG_SHA256_${_SLANG_OS}_${_SLANG_ARCH}}")
+    if(EMSCRIPTEN)
+      set(_SLANG_ARCHIVE "slang-${_SLANG_VER}-wasm-libs.zip")
+      set(SLANGKIT_SLANG_SHA256 "${_SLANG_SHA256_wasm_libs}")
+      if(NOT FETCHCONTENT_SOURCE_DIR_SLANG_DIST)
+        include(CheckCXXSourceCompiles)
+        check_cxx_source_compiles("
+          #if defined(__wasm64__) || defined(__EMSCRIPTEN_PTHREADS__)
+          #error
+          #endif
+          int main() { return 0; }" SLANGKIT_WASM_FLAGS_MATCH_SLANG_RELEASE)
+        if(NOT SLANGKIT_WASM_FLAGS_MATCH_SLANG_RELEASE)
+          message(FATAL_ERROR
+            "Slang's released WebAssembly libraries are 32-bit and single-threaded, and this build "
+            "uses -sMEMORY64 or -pthread. Build Slang ${_SLANG_VER} with the same flags and set "
+            "FETCHCONTENT_SOURCE_DIR_SLANG_DIST to a directory holding its include/ and lib/, or "
+            "set SLANGKIT_USE_SLANG=OFF to use precompiled programs only.")
+        endif()
+      endif()
+    endif()
     set(SLANGKIT_SLANG_VERSION "${_SLANG_VER}")
     set(SLANGKIT_SLANG_URL
       "https://github.com/shader-slang/slang/releases/download/v${_SLANG_VER}/${_SLANG_ARCHIVE}")
-    set(SLANGKIT_SLANG_SHA256 "${_SLANG_SHA256_${_SLANG_OS}_${_SLANG_ARCH}}")
 
     FetchContent_Declare(slang_dist
       URL "${SLANGKIT_SLANG_URL}"
@@ -89,9 +112,22 @@ if(SLANGKIT_USE_SLANG AND NOT EMSCRIPTEN)
       DOWNLOAD_EXTRACT_TIMESTAMP TRUE)
     FetchContent_MakeAvailable(slang_dist)
 
+    set(_SLANG_LICENSE "${slang_dist_SOURCE_DIR}/LICENSE")
+    if(EMSCRIPTEN AND NOT EXISTS "${_SLANG_LICENSE}")
+      # The WebAssembly archive holds no license, and the libraries are passed on.
+      set(_SLANG_LICENSE "${CMAKE_CURRENT_BINARY_DIR}/Slang-LICENSE")
+      file(DOWNLOAD "https://raw.githubusercontent.com/shader-slang/slang/v${_SLANG_VER}/LICENSE"
+        "${_SLANG_LICENSE}"
+        EXPECTED_HASH SHA256=b738d98b7725414b534c119ac66126876b8cbd40aa8ae48210db190714b81670)
+    endif()
+
     set(_SLANG_INC "${slang_dist_SOURCE_DIR}/include")
     set(_SLANG_IMPLIB "")
-    if(APPLE)
+    set(_SLANG_STATIC_LIBS "")
+    if(EMSCRIPTEN)
+      set(_SLANG_LIB "${slang_dist_SOURCE_DIR}/lib/libslang-compiler.a")
+      set(_SLANG_STATIC_LIBS slang-compiler compiler-core core lz4 miniz cmark-gfm)
+    elseif(APPLE)
       set(_SLANG_LIB "${slang_dist_SOURCE_DIR}/lib/libslang.dylib")
     elseif(WIN32)
       set(_SLANG_LIB "${slang_dist_SOURCE_DIR}/bin/slang.dll")
@@ -100,7 +136,11 @@ if(SLANGKIT_USE_SLANG AND NOT EMSCRIPTEN)
       set(_SLANG_LIB "${slang_dist_SOURCE_DIR}/lib/libslang.so")
     endif()
 
-    if(EXISTS "${_SLANG_LIB}" AND EXISTS "${_SLANG_INC}/slang.h")
+    if(_SLANG_STATIC_LIBS AND EXISTS "${_SLANG_LIB}" AND EXISTS "${_SLANG_INC}/slang.h")
+      add_library(Slang::Slang INTERFACE IMPORTED GLOBAL)
+      set_target_properties(Slang::Slang PROPERTIES INTERFACE_INCLUDE_DIRECTORIES "${_SLANG_INC}")
+      set(Slang_FOUND TRUE)
+    elseif(EXISTS "${_SLANG_LIB}" AND EXISTS "${_SLANG_INC}/slang.h")
       add_library(Slang::Slang SHARED IMPORTED GLOBAL)
       set_target_properties(Slang::Slang PROPERTIES
         IMPORTED_LOCATION             "${_SLANG_LIB}"
@@ -158,7 +198,13 @@ add_custom_command(
 
 add_custom_target(SlangKit_embed_shaders DEPENDS "${_SOURCES_HDR}")
 
-add_library(SlangKit SHARED
+# Emscripten has no shared libraries a renderer can link at build time.
+set(_SLANGKIT_LIBRARY_TYPE SHARED)
+if(EMSCRIPTEN)
+  set(_SLANGKIT_LIBRARY_TYPE STATIC)
+endif()
+
+add_library(SlangKit ${_SLANGKIT_LIBRARY_TYPE}
   SlangKitCompiler.cpp
   SlangKitParameters.cpp
   SlangKitReproducer.cpp)
@@ -187,8 +233,33 @@ target_include_directories(SlangKit
     "${CMAKE_CURRENT_BINARY_DIR}")
 
 if(SLANGKIT_SLANG_ENABLED)
-  target_link_libraries(SlangKit PRIVATE Slang::Slang)
   target_compile_definitions(SlangKit PRIVATE SLANGKIT_USE_SLANG)
+  if(_SLANG_STATIC_LIBS)
+    # A static SlangKit passes Slang's static libraries on to whatever links it, so they are
+    # exported and installed with it.
+    add_library(SlangKit_slang INTERFACE)
+    set_target_properties(SlangKit_slang PROPERTIES EXPORT_NAME slang)
+    foreach(_lib IN LISTS _SLANG_STATIC_LIBS)
+      target_link_libraries(SlangKit_slang INTERFACE
+        "$<BUILD_INTERFACE:${slang_dist_SOURCE_DIR}/lib/lib${_lib}.a>"
+        "$<INSTALL_INTERFACE:$<INSTALL_PREFIX>/${CMAKE_INSTALL_LIBDIR}/lib${_lib}.a>")
+      install(FILES "${slang_dist_SOURCE_DIR}/lib/lib${_lib}.a" DESTINATION ${CMAKE_INSTALL_LIBDIR})
+    endforeach()
+    # Slang's libraries are built with WebAssembly exceptions, and a link cannot mix models.
+    target_compile_options(SlangKit PRIVATE -fwasm-exceptions)
+    target_link_options(SlangKit_slang INTERFACE -fwasm-exceptions)
+    target_include_directories(SlangKit PRIVATE "${_SLANG_INC}")
+    target_link_libraries(SlangKit PRIVATE SlangKit_slang)
+    install(TARGETS SlangKit_slang EXPORT SlangKitTargets)
+  else()
+    target_link_libraries(SlangKit PRIVATE Slang::Slang)
+  endif()
+endif()
+
+# On Emscripten skc and the tests run in node, on the host's files.
+set(_SLANGKIT_NODE_LINK_OPTIONS "")
+if(EMSCRIPTEN)
+  set(_SLANGKIT_NODE_LINK_OPTIONS -sNODERAWFS=1 -sALLOW_MEMORY_GROWTH=1 -sEXIT_RUNTIME=1)
 endif()
 
 include(GenerateExportHeader)
@@ -207,8 +278,19 @@ if(SLANGKIT_SLANG_ENABLED AND SLANGKIT_BUILD_TOOLS)
   add_executable(skc tools/skc.cpp)
   add_executable(SlangKit::skc ALIAS skc)
   target_link_libraries(skc PRIVATE SlangKit)
+  target_link_options(skc PRIVATE ${_SLANGKIT_NODE_LINK_OPTIONS})
   target_compile_definitions(skc PRIVATE SLANGKIT_TINT_EXECUTABLE="${_tint}")
-  install(TARGETS skc EXPORT SlangKitTargets RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
+  # A WebAssembly skc runs in node and serves the tests; it is not a tool for the build machine.
+  if(NOT EMSCRIPTEN)
+    install(TARGETS skc EXPORT SlangKitTargets RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
+  endif()
+endif()
+
+cmake_dependent_option(SLANGKIT_BUILD_JS
+  "Build slangkit.mjs, a WebAssembly module with a JavaScript API" ${PROJECT_IS_TOP_LEVEL}
+  "EMSCRIPTEN;SLANGKIT_SLANG_ENABLED" OFF)
+if(SLANGKIT_BUILD_JS)
+  add_subdirectory(js)
 endif()
 
 install(TARGETS SlangKit
@@ -228,7 +310,7 @@ if(SLANGKIT_SLANG_ENABLED AND DEFINED slang_dist_SOURCE_DIR)
       FILES_MATCHING PATTERN "slang*.dll"
       PATTERN "slang-llvm*" EXCLUDE
       PATTERN "slang-rt*" EXCLUDE)
-  else()
+  elseif(NOT _SLANG_STATIC_LIBS)
     install(DIRECTORY "${slang_dist_SOURCE_DIR}/lib/"
       DESTINATION ${CMAKE_INSTALL_LIBDIR}
       FILES_MATCHING PATTERN "libslang*"
@@ -240,7 +322,7 @@ if(SLANGKIT_SLANG_ENABLED AND DEFINED slang_dist_SOURCE_DIR)
       PATTERN "pkgconfig" EXCLUDE
       PATTERN "slang-standard-module-*" EXCLUDE)
   endif()
-  install(FILES "${slang_dist_SOURCE_DIR}/LICENSE"
+  install(FILES "${_SLANG_LICENSE}"
     DESTINATION ${CMAKE_INSTALL_DATADIR}/SlangKit/licenses
     RENAME Slang-LICENSE)
 endif()

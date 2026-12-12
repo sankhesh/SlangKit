@@ -65,6 +65,9 @@ instructions; this page lists what a review should catch.
 - The C++ build must not require Python or any tool beyond CMake and a
   compiler.
 - A new download needs a pinned version and a `URL_HASH`.
+- The library must keep building with Emscripten, where it is a static
+  library in a single-threaded module: no threads, no child processes and no
+  dynamic loading in the library itself.
 - Workflow changes pin actions by commit, set `persist-credentials: false`
   on checkout, and request the least `permissions` that work.
 

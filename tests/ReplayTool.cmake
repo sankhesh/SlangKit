@@ -1,17 +1,20 @@
 # Copyright 2026 Sankhesh Jhaveri
 # SPDX-License-Identifier: BSD-3-Clause
 
+string(REPLACE "|" ";" _tool "${EMULATOR}")
+list(APPEND _tool "${TOOL}")
+
 file(REMOVE_RECURSE "${WORK}")
 file(MAKE_DIRECTORY "${WORK}")
-execute_process(COMMAND "${TOOL}" "${DATA}/surface_host.slang" -m "${DATA}/good_hooks.slang"
+execute_process(COMMAND ${_tool} "${DATA}/surface_host.slang" -m "${DATA}/good_hooks.slang"
     -s IShaderHooks=Halve --dump "${WORK}" --label halve -o "${WORK}/first.wgsl" --no-tint
   RESULT_VARIABLE _first)
-execute_process(COMMAND "${TOOL}" --replay "${WORK}/halve" -o "${WORK}/second.wgsl" --no-tint
+execute_process(COMMAND ${_tool} --replay "${WORK}/halve" -o "${WORK}/second.wgsl" --no-tint
   RESULT_VARIABLE _second)
 execute_process(COMMAND "${CMAKE_COMMAND}" -E compare_files "${WORK}/first.wgsl"
     "${WORK}/second.wgsl"
   RESULT_VARIABLE _same)
-execute_process(COMMAND "${TOOL}" --replay "${WORK}/halve" -m "${DATA}/broken_hooks.slang"
+execute_process(COMMAND ${_tool} --replay "${WORK}/halve" -m "${DATA}/broken_hooks.slang"
     -s IShaderHooks=Broken --no-tint
   RESULT_VARIABLE _swapped OUTPUT_QUIET ERROR_VARIABLE _err)
 if(NOT _first EQUAL 0 OR NOT _second EQUAL 0 OR NOT _same EQUAL 0)
@@ -32,7 +35,7 @@ void main(uint3 id : SV_DispatchThreadID) { data[id.x] = brighten(data[id.x]); }
 file(WRITE "${_program}/program-module0.slang"
   "module host_util;\npublic float brighten(float x) { return 2.f * x; }\n")
 file(WRITE "${_program}/module0.slang" "module user_a;\npublic float a() { return 1.f; }\n")
-execute_process(COMMAND "${TOOL}" --replay "${_program}" -m "${DATA}/good_hooks.slang" --no-tint
+execute_process(COMMAND ${_tool} --replay "${_program}" -m "${DATA}/good_hooks.slang" --no-tint
   RESULT_VARIABLE _kept OUTPUT_QUIET ERROR_VARIABLE _err)
 if(NOT _kept EQUAL 0)
   message(FATAL_ERROR "-m replaced a bundle's program modules:\n${_err}")
