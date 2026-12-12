@@ -13,6 +13,14 @@ target_link_options(SlangKitJS PRIVATE
   -sENVIRONMENT=web,worker,node
   -sALLOW_MEMORY_GROWTH=1)
 
+# The playground page in site/, with the module next to it, ready to serve from the build tree.
+add_custom_target(SlangKitSite
+  COMMAND "${CMAKE_COMMAND}" -E copy_directory "${PROJECT_SOURCE_DIR}/site" "${PROJECT_BINARY_DIR}/site"
+  COMMAND "${CMAKE_COMMAND}" -E copy "$<TARGET_FILE:SlangKitJS>"
+    "$<TARGET_FILE_DIR:SlangKitJS>/slangkit.wasm" "${PROJECT_BINARY_DIR}/site"
+  DEPENDS SlangKitJS
+  VERBATIM)
+
 install(FILES
   "$<TARGET_FILE:SlangKitJS>"
   "$<TARGET_FILE_DIR:SlangKitJS>/slangkit.wasm"

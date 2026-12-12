@@ -31,6 +31,8 @@ are in the Git history.
   at run time. `SLANGKIT_USE_SLANG=OFF` keeps the earlier behavior.
 - `slangkit.mjs`, a WebAssembly module with a JavaScript API to compile,
   reflect and pack parameters in a browser or in node.
+- A playground page, published with GitHub Pages, where a WebGPU renderer
+  compiles hooks in the browser and draws controls from their parameters.
 - `tests/package` builds a consumer against an installed SlangKit.
 - Contributor, security and compatibility documentation.
 

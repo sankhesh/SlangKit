@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SlangKit Playground</title>
+  <meta name="description" content="Write a Slang shader hook and watch a WebGPU renderer pick it up. The Slang compiler runs in your browser, through SlangKit compiled to WebAssembly.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%232f6fdb'/%3E%3Cpath d='M21 10.5c-1.4-1.3-3.2-2-5.2-2-3 0-5.3 1.6-5.3 4 0 5 10.6 2.6 10.6 7.5 0 2.4-2.4 4-5.4 4-2.2 0-4.2-.8-5.7-2.3' fill='none' stroke='white' stroke-width='2.6' stroke-linecap='round'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="playground.js"></script>
+</head>
+<body>
+  <header class="top">
+    <a class="brand" href="#">SlangKit</a>
+    <nav>
+      <a href="#playground">Playground</a>
+      <a href="#how">How it works</a>
+      <a href="#use">Use it</a>
+      <a href="https://github.com/sankhesh/SlangKit">GitHub</a>
+    </nav>
+  </header>
+
+  <main>
+    <section class="intro">
+      <h1>Shader customization for WebGPU renderers</h1>
+      <p>
+        A renderer owns its shader program. A user writes a small
+        <a href="https://shader-slang.org">Slang</a> module that changes one part of it: the color,
+        the normal, which fragments are drawn, how the vertices move. SlangKit compiles the two
+        together to WGSL or SPIR-V and reflects the user's parameters, so the renderer can bind them
+        and draw controls for them without knowing anything about the module in advance.
+      </p>
+      <p>
+        Everything below runs in your browser, the Slang compiler included. Pick an example or edit
+        the module; the view recompiles as you type.
+      </p>
+    </section>
+
+    <section id="playground" class="playground" aria-label="Playground">
+      <div class="pane editor-pane">
+        <div class="pane-head">
+          <h2>Your module</h2>
+          <span class="hint">Ctrl or ⌘ + Enter compiles now</span>
+        </div>
+        <div id="examples" class="examples" aria-label="Examples"></div>
+        <textarea id="source" spellcheck="false" autocapitalize="off" autocomplete="off"
+          aria-label="Slang module source"></textarea>
+      </div>
+
+      <div class="pane view-pane">
+        <div class="pane-head">
+          <h2>The renderer</h2>
+          <div class="view-options">
+            <label>Lighting
+              <select id="lighting">
+                <option value="PhongLighting">Phong</option>
+                <option value="LambertLighting">Lambert</option>
+                <option value="CookTorranceLighting">Cook-Torrance</option>
+              </select>
+            </label>
+            <label>Shape
+              <select id="geometry">
+                <option value="sphere">Sphere</option>
+                <option value="torus">Torus</option>
+              </select>
+            </label>
+            <label class="check"><input id="spin" type="checkbox" checked> Spin</label>
+          </div>
+        </div>
+        <div class="view-frame">
+          <canvas id="view" aria-label="Rendered view; drag to orbit, scroll to zoom"></canvas>
+          <p id="no-gpu" class="no-gpu" hidden>
+            This browser has no WebGPU, so nothing is drawn here. The compiler still runs: the WGSL,
+            the bindings and the controls below update as you edit.
+          </p>
+        </div>
+        <h3 class="controls-head">Parameters, from reflection</h3>
+        <div id="controls" class="controls"></div>
+      </div>
+
+      <div class="pane output-pane">
+        <div class="pane-head">
+          <div role="tablist" aria-label="Compiler output" class="tabs">
+            <button role="tab" data-tab="wgsl" type="button">WGSL</button>
+            <button role="tab" data-tab="bindings" type="button">Bindings</button>
+            <button role="tab" data-tab="schema" type="button">Parameter schema</button>
+            <button role="tab" data-tab="program" type="button">Renderer's program</button>
+            <button role="tab" data-tab="messages" type="button">Messages</button>
+          </div>
+          <span id="status" class="status" role="status" aria-live="polite"></span>
+        </div>
+        <pre id="out-wgsl" class="output" role="tabpanel"></pre>
+        <pre id="out-bindings" class="output" role="tabpanel" hidden></pre>
+        <pre id="out-schema" class="output" role="tabpanel" hidden></pre>
+        <pre id="out-program" class="output" role="tabpanel" hidden></pre>
+        <pre id="out-messages" class="output" role="tabpanel" hidden></pre>
+      </div>
+    </section>
+
+    <section id="how" class="how">
+      <h2>How it works</h2>
+      <ol class="steps">
+        <li>
+          <h3>The renderer leaves typed holes</h3>
+          <p>
+            The program declares a type parameter for each interface a user may replace, and calls
+            its methods at fixed points. <code>IShaderHooks</code> has seven: <code>vertex</code>,
+            <code>position</code>, <code>clip</code>, <code>color</code>, <code>normal</code>,
+            <code>lit</code> and <code>output</code>, each with a default that does nothing.
+          </p>
+          <pre><code>type_param H : IShaderHooks;
+[vk::binding(0, 2)] ConstantBuffer&lt;HookBlock&lt;H&gt;&gt; hookBlock;
+…
+hookBlock.hooks.lit(f);</code></pre>
+        </li>
+        <li>
+          <h3>The user fills one</h3>
+          <p>
+            A module implements the interface, overrides only what it needs, and declares its
+            parameters as fields. Attributes describe them for a user interface.
+          </p>
+          <pre><code>public struct Dim : IShaderHooks
+{
+    [Range(0, 1)] [Label("Amount")] float amount;
+    public override void lit(inout FragmentContext f)
+    { f.color.rgb *= amount; }
+};</code></pre>
+        </li>
+        <li>
+          <h3>SlangKit specializes and compiles</h3>
+          <p>
+            The renderer names the implementation; Slang checks it against the interface and
+            generates code with no indirection. A mistake in the module is a compile error with a
+            line number, not a broken frame.
+          </p>
+          <pre><code>compiler.compile({
+  source: program,
+  modules: [userModule],
+  specializations: { IShaderHooks: "Dim" },
+});</code></pre>
+        </li>
+        <li>
+          <h3>Reflection drives the rest</h3>
+          <p>
+            Each binding comes back with its group, size and fields, and each field with its type,
+            offset, stride and attributes. This page builds its bind group layouts, packs its
+            uniform buffers and draws its sliders from that alone.
+          </p>
+          <pre><code>{"name": "hooks.amount", "type": "float",
+ "offset": 0, "size": 4,
+ "attributes": [{"name": "Range", "arguments": ["0", "1"]},
+                {"name": "Label", "arguments": ["Amount"]}]}</code></pre>
+        </li>
+      </ol>
+      <p class="aside">
+        SlangKit is shared by VTK's WebGPU backend and anari-webgpu. The shared Slang modules,
+        <code>slangkit_shading</code>, <code>slangkit_surface</code> and the others, are the same
+        ones those renderers use, so a module that works here works there.
+      </p>
+    </section>
+
+    <section id="use" class="use">
+      <h2>Use it</h2>
+      <div class="cards">
+        <article>
+          <h3>C++</h3>
+          <p>A shared library with a CMake package. It downloads a pinned Slang release if none is installed.</p>
+          <pre><code>find_package(SlangKit 0.1 REQUIRED)
+target_link_libraries(my_renderer
+  PRIVATE SlangKit::SlangKit)</code></pre>
+        </article>
+        <article>
+          <h3>WebAssembly</h3>
+          <p>Build with Emscripten for a renderer that runs in the browser, or use <code>slangkit.mjs</code> from JavaScript, as this page does.</p>
+          <pre><code>emcmake cmake -S . -B build-wasm
+cmake --build build-wasm</code></pre>
+        </article>
+        <article>
+          <h3>Python</h3>
+          <p>A wheel with the whole SDK, for build scripts and for packages that link against SlangKit. Build it from a checkout until it is on PyPI.</p>
+          <pre><code>pip install .
+python -c "import slangkit; \
+  print(slangkit.slang_version())"</code></pre>
+        </article>
+        <article>
+          <h3>Command line</h3>
+          <p><code>skc</code> compiles, reflects, prints the parameter schema and validates the WGSL with tint.</p>
+          <pre><code>skc host.slang -m dim.slang \
+  -s IShaderHooks=Dim --schema -</code></pre>
+        </article>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <p>
+      <span id="versions"></span>
+      SlangKit is distributed under the BSD 3-Clause license. It bundles
+      <a href="https://github.com/shader-slang/slang">Slang</a>, distributed under the Apache 2.0
+      license with LLVM exceptions.
+    </p>
+  </footer>
+</body>
+</html>
