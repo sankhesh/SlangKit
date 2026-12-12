@@ -1,0 +1,19 @@
+diff --git a/include/slang.h b/include/slang.h
+index 61821e0..ae8e4f9 100644
+--- a/include/slang.h
++++ b/include/slang.h
+@@ -464,8 +464,12 @@ convention for interface methods.
+ #define SLANG_PROCESSOR_FAMILY_POWER_PC (SLANG_PROCESSOR_POWER_PC_64 | SLANG_PROCESSOR_POWER_PC)
+ 
+ // Pointer size
+-#define SLANG_PTR_IS_64 \
+-    (SLANG_PROCESSOR_ARM_64 | SLANG_PROCESSOR_X86_64 | SLANG_PROCESSOR_POWER_PC_64)
++#if defined(__wasm64__)
++    #define SLANG_PTR_IS_64 1
++#else
++    #define SLANG_PTR_IS_64 \
++        (SLANG_PROCESSOR_ARM_64 | SLANG_PROCESSOR_X86_64 | SLANG_PROCESSOR_POWER_PC_64)
++#endif
+ #define SLANG_PTR_IS_32 (SLANG_PTR_IS_64 ^ 1)
+ 
+ // Processor features

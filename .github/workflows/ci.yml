@@ -34,6 +34,17 @@ jobs:
       - name: Fail on any difference
         run: git diff --exit-code
 
+  actionlint:
+    name: actionlint
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check the workflows
+        run: pipx run --spec actionlint-py==1.7.12.25 actionlint .github/workflows/*.yml
+
   clang-tidy:
     name: clang-tidy
     runs-on: ubuntu-24.04

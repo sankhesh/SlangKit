@@ -96,9 +96,10 @@ if(SLANGKIT_USE_SLANG)
         if(NOT SLANGKIT_WASM_FLAGS_MATCH_SLANG_RELEASE)
           message(FATAL_ERROR
             "Slang's released WebAssembly libraries are 32-bit and single-threaded, and this build "
-            "uses -sMEMORY64 or -pthread. Build Slang ${_SLANG_VER} with the same flags and set "
-            "FETCHCONTENT_SOURCE_DIR_SLANG_DIST to a directory holding its include/ and lib/, or "
-            "set SLANGKIT_USE_SLANG=OFF to use precompiled programs only.")
+            "uses -sMEMORY64 or -pthread. For -sMEMORY64, build Slang with "
+            "tools/slang/build-slang.sh wasm64 ${_SLANG_VER} <dir> and set "
+            "FETCHCONTENT_SOURCE_DIR_SLANG_DIST=<dir>. Or set SLANGKIT_USE_SLANG=OFF to use "
+            "precompiled programs only.")
         endif()
       endif()
     endif()

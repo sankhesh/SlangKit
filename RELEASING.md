@@ -81,6 +81,20 @@ require a reviewer on `pypi`.
 A version can be uploaded to PyPI only once. If a wheel is wrong, yank the
 release on PyPI and publish a new patch version.
 
+## Slang builds
+
+Slang publishes no WebAssembly libraries with 64-bit memory, and its macOS
+libraries require macOS 26. The Slang builds workflow compiles those variants
+from source with `tools/slang/build-slang.sh`, at the Slang version
+`CMakeLists.txt` pins: `wasm64`, `macos-aarch64` for macOS 11.0 and
+`macos-x86_64` for 10.15.
+
+Run it from the Actions page. With **Create a draft release** ticked, it
+also creates a draft release named `slang-v<version>` that holds the
+archives, their `SHA256SUMS` and a provenance attestation. Publishing that
+draft gives the archives stable URLs, which `CMakeLists.txt` can then
+download with pinned hashes, the same way it downloads Slang's own releases.
+
 ## Trying the workflow without releasing
 
 The workflow also runs on pull requests that change it or the CMake files,
