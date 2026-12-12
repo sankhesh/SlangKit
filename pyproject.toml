@@ -58,6 +58,8 @@ sdist.exclude = [
 ]
 
 [tool.scikit-build.cmake.define]
+# Some Linux images default to lib64; the package expects one layout everywhere.
+CMAKE_INSTALL_LIBDIR = "lib"
 SLANGKIT_BUILD_TESTING = "OFF"
 SLANGKIT_BUILD_TOOLS = "ON"
 
