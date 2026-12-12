@@ -2,7 +2,9 @@
 # SPDX-License-Identifier: BSD-3-Clause
 
 string(REPLACE "|" ";" _args "${ARGS}")
-execute_process(COMMAND "${TOOL}" ${_args}
+string(REPLACE "|" ";" _tool "${EMULATOR}")
+list(APPEND _tool "${TOOL}")
+execute_process(COMMAND ${_tool} ${_args}
   RESULT_VARIABLE _result OUTPUT_VARIABLE _out ERROR_VARIABLE _err)
 if(NOT "${_result}" STREQUAL "${EXIT}")
   message(FATAL_ERROR "exit ${_result}, expected ${EXIT}:\n${_out}${_err}")

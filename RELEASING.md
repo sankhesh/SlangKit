@@ -14,9 +14,13 @@ automatically.
 | `SHA256SUMS` | A checksum for every file above |
 
 The platforms are `linux-x86_64`, `linux-aarch64`, `macos-arm64`,
-`macos-x86_64`, `windows-x86_64` and `windows-arm64`. The Linux archives are
-built in the `manylinux_2_28` containers, so they run on distributions with
-glibc 2.28 or newer.
+`macos-x86_64`, `windows-x86_64`, `windows-arm64` and `wasm32-emscripten`.
+The Linux archives are built in the `manylinux_2_28` containers, so they run
+on distributions with glibc 2.28 or newer.
+
+The `wasm32-emscripten` archive is for renderers built with Emscripten. It
+holds static libraries, SlangKit's and Slang's, in place of a shared library,
+has no `skc`, and adds the JavaScript module under `share/SlangKit/js`.
 
 Every file is covered by a build provenance attestation, which records the
 commit and workflow that produced it. Anyone can verify a download:

@@ -66,6 +66,8 @@ Add or update a test with every change in behavior.
   either reader, or a new one, should come with a fuzz target. An input that
   finds a bug goes in `tests/fuzz/corpus/<target>` with the fix, so every
   later run replays it.
+- `js/test.mjs` covers the JavaScript module. It runs with the other tests
+  in a build configured with `emcmake cmake`, where every test runs in node.
 - `python/tests` covers the Python package. Run it against any install with
   `SLANGKIT_ROOT=<prefix> PYTHONPATH=python python -m unittest discover -s python/tests`,
   or against a wheel after `pip install .`.

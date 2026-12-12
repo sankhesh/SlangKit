@@ -117,14 +117,90 @@ built with.
 
 | Option | Default | Effect |
 | --- | --- | --- |
-| `SLANGKIT_USE_SLANG` | `ON` | `OFF` builds the library without the Slang compiler, so only precompiled programs are available. Emscripten builds don't use Slang yet; see below |
+| `SLANGKIT_USE_SLANG` | `ON` | `OFF` builds the library without the Slang compiler, so only precompiled programs are available |
 | `SLANGKIT_BUILD_TOOLS` | `ON` when top level | Builds `skc` (needs Slang) |
 | `SLANGKIT_BUILD_TESTING` | `ON` when top level | Builds the tests |
 | `SLANGKIT_TINT_EXECUTABLE` | `tint` on `PATH` | The tint that `skc` uses to validate WGSL, and that two extra tests use |
+| `SLANGKIT_BUILD_JS` | `ON` when top level, on Emscripten | Builds `slangkit.mjs`, the WebAssembly module with a JavaScript API |
 | `FETCHCONTENT_SOURCE_DIR_SLANG_DIST` | | An extracted Slang release to use instead of downloading one |
 
-On Emscripten, SlangKit builds without the Slang compiler, so WebAssembly
-renderers use precompiled programs and can't compile user modules at run time.
+## Build for WebAssembly
+
+SlangKit builds with Emscripten, and the Slang compiler comes with it: a
+renderer compiled to WebAssembly can compile a user's hook in the browser,
+the same way it does on the desktop.
+
+```sh
+emcmake cmake -S . -B build-wasm -DCMAKE_BUILD_TYPE=Release
+cmake --build build-wasm
+ctest --test-dir build-wasm
+cmake --install build-wasm --prefix /path/to/install-wasm
+```
+
+CMake downloads Slang's WebAssembly libraries for the same Slang release and
+verifies their hash. On Emscripten SlangKit is a static library, and the
+install includes Slang's static libraries, which the `SlangKit::SlangKit`
+target passes on to the link. The tests run in node.
+
+A renderer finds the package through `SlangKit_DIR`, because Emscripten's
+toolchain file keeps `CMAKE_PREFIX_PATH` inside its own sysroot:
+
+```sh
+emcmake cmake -S . -B build -DSlangKit_DIR=/path/to/install-wasm/lib/cmake/SlangKit
+```
+
+Three things have to match between SlangKit, Slang's libraries and the
+renderer, because they end up in one WebAssembly module:
+
+- **Exceptions.** Slang's libraries use WebAssembly exceptions
+  (`-fwasm-exceptions`) with the legacy encoding, which is Emscripten's
+  default. `SlangKit::SlangKit` adds `-fwasm-exceptions` to the link.
+- **Memory model.** Slang's libraries are 32-bit and single-threaded.
+  Configuring with `-sMEMORY64` or `-pthread` stops with an error that says
+  how to supply a Slang built with those flags.
+- **Emscripten version.** Slang 2026.13.1 builds its libraries with
+  Emscripten 6.0.0, and CI uses the same version.
+
+VTK's default WebAssembly build uses these same settings, so it can link
+SlangKit as it is. VTK's 64-bit and threaded builds need a Slang built to
+match.
+
+The compiler adds about 22 MB to the module, or 9.5 MB compressed with gzip.
+Link with `-sALLOW_MEMORY_GROWTH=1`; a compile needs more than Emscripten's
+default 16 MB. `SLANGKIT_USE_SLANG=OFF` still builds the small library that
+serves only precompiled programs.
+
+### Use it from JavaScript
+
+The build also produces `slangkit.mjs` and `slangkit.wasm`, installed with
+their TypeScript declarations under `share/SlangKit/js`. They give a web
+page, or a renderer written in JavaScript, the compiler, the reflection and
+the parameter packing:
+
+```js
+import createSlangKit from "./slangkit.mjs";
+
+const sk = await createSlangKit();
+const compiler = new sk.Compiler();
+const result = compiler.compile({
+  source: program,
+  entryPoints: ["fragmentMain"],
+  modules: [userModule],
+  specializations: { IShaderHooks: "Dim" },
+  hostOwned: ["scene"],
+});
+if (!result.ok) throw new Error(result.diagnostics);
+
+const shader = device.createShaderModule({ code: result.wgsl });
+const block = result.schema.blocks[0];
+const { bytes } = sk.packBlock(block, { "hooks.amount": 0.5 });
+device.queue.writeBuffer(uniformBuffer, 0, bytes);
+```
+
+`result.bindings` lists every reflected binding, and `result.schema` lists
+the blocks and resources the renderer fills for the user, with each field's
+type, layout and attributes such as `[Range]`. Call `compiler.delete()` when
+done; a compiler keeps every module it has compiled.
 
 ## Add SlangKit to your renderer
 

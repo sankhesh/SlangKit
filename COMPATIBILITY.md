@@ -125,8 +125,14 @@ UndefinedBehaviorSanitizer with Clang.
 On Linux the downloaded Slang needs glibc 2.28 or newer. Release archives
 are built against that glibc as well.
 
-Emscripten builds without the Slang compiler, so WebAssembly renderers use
-precompiled programs. CI does not cover that build yet.
+CI also builds SlangKit to WebAssembly with Emscripten 6.0.0 and runs the
+tests in node. That build links Slang's released WebAssembly libraries,
+which are 32-bit, single-threaded and use WebAssembly exceptions. A renderer
+built with `-sMEMORY64` or `-pthread` needs a Slang built with the same
+flags; see the README.
+
+The JavaScript API of `slangkit.mjs` is new and may change in any release
+before 1.0.
 
 The minimum requirements are CMake 3.21 and a C++17 compiler.
 

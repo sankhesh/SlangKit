@@ -116,6 +116,46 @@ jobs:
         run: |
           "${{ steps.prefix.outputs.path }}/bin/skc" tests/data/surface_host.slang --reflect --no-tint
 
+  wasm:
+    name: WebAssembly
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      # The Emscripten that Slang builds its WebAssembly libraries with.
+      EMSDK_VERSION: 6.0.0
+      CXXFLAGS: -Wall -Wextra -Werror
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Emscripten
+        run: |
+          git clone --depth 1 --branch "$EMSDK_VERSION" \
+            https://github.com/emscripten-core/emsdk.git "$RUNNER_TEMP/emsdk"
+          "$RUNNER_TEMP/emsdk/emsdk" install "$EMSDK_VERSION"
+          "$RUNNER_TEMP/emsdk/emsdk" activate "$EMSDK_VERSION"
+      - name: Configure
+        run: |
+          source "$RUNNER_TEMP/emsdk/emsdk_env.sh"
+          emcmake cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+      - name: Build
+        run: cmake --build build --parallel
+      - name: Test in node
+        run: ctest --test-dir build --output-on-failure
+      - name: Install
+        run: cmake --install build --prefix "$PWD/_install"
+      - name: Build and run a consumer against the installed package
+        run: |
+          source "$RUNNER_TEMP/emsdk/emsdk_env.sh"
+          emcmake cmake -S tests/package -B build-package -DCMAKE_BUILD_TYPE=Release \
+            "-DSlangKit_DIR=$PWD/_install/lib/cmake/SlangKit"
+          cmake --build build-package
+          ctest --test-dir build-package --output-on-failure
+      - name: Report the size of the JavaScript module
+        run: |
+          ls -l _install/share/SlangKit/js
+          gzip -9 -c _install/share/SlangKit/js/slangkit.wasm | wc -c
+
   without-slang:
     name: Linux x86_64, no Slang
     runs-on: ubuntu-24.04
