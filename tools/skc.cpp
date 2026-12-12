@@ -7,6 +7,7 @@
 
 #include <cstdio>
 #include <cstdlib>
+#include <exception>
 #include <filesystem>
 #include <fstream>
 #include <functional>
@@ -173,7 +174,7 @@ bool validateWithTint(const std::string& tint, const std::string& wgsl, std::str
   const fs::path output = fs::temp_directory_path() / (stem + ".out.wgsl");
   const std::string command =
     shellQuote(tint) + " --format wgsl " + shellQuote(input) + " -o " + shellQuote(output.string());
-  int status = std::system(command.c_str());
+  int status = std::system(command.c_str()); // NOLINT(bugprone-command-processor)
 #ifndef _WIN32
   status = WIFEXITED(status) ? WEXITSTATUS(status) : 1;
 #endif
@@ -189,9 +190,7 @@ bool validateWithTint(const std::string& tint, const std::string& wgsl, std::str
   return true;
 }
 
-}
-
-int main(int argc, char** argv)
+int run(int argc, char** argv)
 {
   std::string program, replay, outputPath, schemaPath, tint, dumpDir, label;
   std::vector<std::string> entries, modules, searchPaths;
@@ -340,8 +339,8 @@ int main(int argc, char** argv)
     }
   }
 
-  if (tint.empty() && std::getenv("SLANGKIT_TINT"))
-    tint = std::getenv("SLANGKIT_TINT");
+  if (const char* env = tint.empty() ? std::getenv("SLANGKIT_TINT") : nullptr)
+    tint = env;
   if (tint.empty())
     tint = SLANGKIT_TINT_EXECUTABLE;
   if (noTint || a.target != slangkit::Target::WGSL)
@@ -352,4 +351,19 @@ int main(int argc, char** argv)
     return 0;
   }
   return validateWithTint(tint, a.wgsl, outputPath == "-" ? std::string() : outputPath) ? 0 : 1;
+}
+
+}
+
+int main(int argc, char** argv)
+{
+  try
+  {
+    return run(argc, argv);
+  }
+  catch (const std::exception& e)
+  {
+    std::fprintf(stderr, "skc: %s\n", e.what());
+    return 1;
+  }
 }

@@ -108,7 +108,8 @@ void testPlan(slangkit::Compiler& compiler)
 
 std::vector<uint8_t> at(const std::vector<uint8_t>& bytes, uint64_t offset, size_t count)
 {
-  return std::vector<uint8_t>(bytes.begin() + offset, bytes.begin() + offset + count);
+  const auto first = bytes.begin() + static_cast<std::ptrdiff_t>(offset);
+  return std::vector<uint8_t>(first, first + static_cast<std::ptrdiff_t>(count));
 }
 
 std::vector<uint8_t> asBytes(const std::vector<float>& values)
