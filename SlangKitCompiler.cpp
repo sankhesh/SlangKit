@@ -613,6 +613,27 @@ void appendDiagnostics(std::string& out, slang::IBlob* blob)
 
 }
 
+#if defined(SLANGKIT_FUZZING) && defined(SLANGKIT_USE_SLANG)
+SLANGKIT_EXPORT void fuzzCacheReader(const std::string& data)
+{
+  const std::string key = "key";
+  Artifact raw;
+  deserialize(data, key, raw);
+
+  std::string framed(kCacheMagic);
+  putStr(framed, key);
+  framed += data;
+  Artifact first;
+  if (!deserialize(framed, key, first))
+    return;
+  Artifact second;
+  if (!deserialize(serialize(key, first), key, second) || second.wgsl != first.wgsl ||
+    second.spirv != first.spirv || second.bindings.size() != first.bindings.size() ||
+    second.diagnostics != first.diagnostics)
+    std::abort();
+}
+#endif
+
 struct Compiler::SlangState
 {
 #ifdef SLANGKIT_USE_SLANG
