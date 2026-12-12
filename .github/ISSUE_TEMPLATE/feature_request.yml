@@ -1,0 +1,32 @@
+# Copyright 2026 Sankhesh Jhaveri
+# SPDX-License-Identifier: BSD-3-Clause
+
+name: Feature request
+description: A capability SlangKit should have, or an interface it should share
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: The problem
+      description: What you are trying to do in your renderer, and what stands in the way today.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What you propose
+      description: The API, Slang interface or tool behavior you have in mind. A sketch is enough.
+  - type: textarea
+    id: shared
+    attributes:
+      label: Who else would use it
+      description: >
+        SlangKit holds what more than one renderer needs. Say which renderers
+        would use this, or what it makes possible that one renderer would not
+        build alone.
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives
+      description: What you do today, or other designs you considered.

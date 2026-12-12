@@ -34,6 +34,24 @@ jobs:
       - name: Fail on any difference
         run: git diff --exit-code
 
+  clang-tidy:
+    name: clang-tidy
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      CXX: clang++
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Configure with clang-tidy run on every source
+        run: |
+          clang-tidy --version
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release \
+            "-DCMAKE_CXX_CLANG_TIDY=clang-tidy;--warnings-as-errors=*"
+      - name: Build
+        run: cmake --build build --parallel
+
   build:
     name: ${{ matrix.name }}
     runs-on: ${{ matrix.os }}

@@ -1015,8 +1015,8 @@ struct Compiler::SlangState
     }
     else
     {
-      const uint32_t* words = reinterpret_cast<const uint32_t*>(data);
-      a.spirv.assign(words, words + code->getBufferSize() / sizeof(uint32_t));
+      a.spirv.resize(code->getBufferSize() / sizeof(uint32_t));
+      std::memcpy(a.spirv.data(), data, a.spirv.size() * sizeof(uint32_t));
     }
     return a;
   }
