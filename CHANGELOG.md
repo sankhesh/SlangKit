@@ -31,6 +31,9 @@ are in the Git history.
   at run time. `SLANGKIT_USE_SLANG=OFF` keeps the earlier behavior.
 - `slangkit.mjs`, a WebAssembly module with a JavaScript API to compile,
   reflect and pack parameters in a browser or in node.
+- `tools/slang/build-slang.sh` and a Slang builds workflow compile Slang
+  from source for 64-bit WebAssembly and for macOS 11.0 (arm64) and 10.15
+  (x86_64), which Slang's releases do not cover.
 - A playground page, published with GitHub Pages, where a WebGPU renderer
   compiles hooks in the browser and draws controls from their parameters.
 - `tests/package` builds a consumer against an installed SlangKit.

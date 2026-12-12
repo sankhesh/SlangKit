@@ -85,8 +85,12 @@ Both packages then share one SlangKit and one Slang, and an update to
 `python/tests/test_dependent.py` builds a library this way and loads it.
 
 The macOS wheels need macOS 26, the minimum that Slang's prebuilt macOS
-libraries declare. A package that supports older macOS releases cannot
-depend on them yet.
+libraries declare. A package that supports older macOS releases, as VTK's
+wheels do, needs wheels built against a Slang compiled for those releases.
+`tools/slang/build-slang.sh macos-aarch64` builds one for macOS 11.0, and
+`macos-x86_64` for 10.15; build the wheel with
+`MACOSX_DEPLOYMENT_TARGET` set to match and
+`SKBUILD_CMAKE_DEFINE=FETCHCONTENT_SOURCE_DIR_SLANG_DIST=<that build>`.
 
 ## More
 

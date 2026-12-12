@@ -1,0 +1,124 @@
+# Copyright 2026 Sankhesh Jhaveri
+# SPDX-License-Identifier: BSD-3-Clause
+
+# Builds the Slang variants that Slang does not publish: WebAssembly with 64-bit memory, and macOS
+# libraries for the releases VTK's wheels support. Nothing is published; a maintainer can ask for
+# a draft release that holds the archives.
+
+name: Slang builds
+
+on:
+  pull_request:
+    paths:
+      - .github/workflows/slang.yml
+      - tools/slang/**
+  workflow_dispatch:
+    inputs:
+      draft-release:
+        description: Create a draft release holding the archives
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: slang-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  plan:
+    name: Find the Slang version
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: version
+        run: |
+          VERSION=$(sed -n 's/.*set(_SLANG_VER "\([0-9.]*\)").*/\1/p' CMakeLists.txt)
+          [ -n "$VERSION" ] || { echo "::error::no Slang version in CMakeLists.txt"; exit 1; }
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
+  build:
+    name: Slang ${{ needs.plan.outputs.version }} ${{ matrix.variant }}
+    needs: plan
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - variant: wasm64
+            os: ubuntu-24.04
+          - variant: macos-aarch64
+            os: macos-15
+          - variant: macos-x86_64
+            os: macos-15-intel
+    env:
+      # The Emscripten that Slang builds its own WebAssembly libraries with.
+      EMSDK_VERSION: 6.0.0
+      NAME: slang-${{ needs.plan.outputs.version }}-${{ matrix.variant }}-slangkit
+      VERSION: ${{ needs.plan.outputs.version }}
+      VARIANT: ${{ matrix.variant }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Emscripten
+        if: matrix.variant == 'wasm64'
+        run: |
+          git clone --depth 1 --branch "$EMSDK_VERSION" \
+            https://github.com/emscripten-core/emsdk.git "$RUNNER_TEMP/emsdk"
+          "$RUNNER_TEMP/emsdk/emsdk" install "$EMSDK_VERSION"
+          "$RUNNER_TEMP/emsdk/emsdk" activate "$EMSDK_VERSION"
+      - name: Build Slang
+        run: |
+          if [ "$VARIANT" = wasm64 ]; then source "$RUNNER_TEMP/emsdk/emsdk_env.sh"; fi
+          export SLANG_BUILD_DIR="$RUNNER_TEMP/slang-build"
+          tools/slang/build-slang.sh "$VARIANT" "$VERSION" "$RUNNER_TEMP/$NAME"
+      - name: Archive
+        run: |
+          mkdir dist
+          (cd "$RUNNER_TEMP/$NAME" && zip -qry "$GITHUB_WORKSPACE/dist/$NAME.zip" .)
+          ls -l dist
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ matrix.variant }}
+          path: dist/
+          if-no-files-found: error
+          retention-days: 14
+
+  draft-release:
+    name: Draft a release
+    if: github.event_name == 'workflow_dispatch' && inputs.draft-release
+    needs: [plan, build]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Write SHA256SUMS
+        working-directory: dist
+        run: sha256sum -- * > SHA256SUMS && cat SHA256SUMS
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-checksums: dist/SHA256SUMS
+      - name: Create the draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.plan.outputs.version }}
+          SHA: ${{ github.sha }}
+        run: |
+          gh release create "slang-v$VERSION" dist/* --draft --repo "$GITHUB_REPOSITORY" \
+            --target "$SHA" --title "Slang $VERSION, built by SlangKit" \
+            --notes "Slang $VERSION built from source by tools/slang/build-slang.sh at $SHA, for configurations Slang does not publish. See SHA256SUMS."

@@ -166,8 +166,23 @@ renderer, because they end up in one WebAssembly module:
   Emscripten 6.0.0, and CI uses the same version.
 
 VTK's default WebAssembly build uses these same settings, so it can link
-SlangKit as it is. VTK's 64-bit and threaded builds need a Slang built to
-match.
+SlangKit as it is.
+
+Slang publishes no 64-bit WebAssembly libraries, so a renderer built with
+`-sMEMORY64`, such as VTK's 64-bit build, needs Slang built from source.
+`tools/slang/build-slang.sh` does that. It applies a one-line fix to
+`slang.h`, which otherwise treats every WebAssembly target as 32-bit:
+
+```sh
+source /path/to/emsdk/emsdk_env.sh
+tools/slang/build-slang.sh wasm64 2026.13.1 /path/to/slang-wasm64
+emcmake cmake -S . -B build-wasm64 -DCMAKE_BUILD_TYPE=Release \
+  "-DCMAKE_CXX_FLAGS=-sMEMORY64=1" "-DCMAKE_EXE_LINKER_FLAGS=-sMEMORY64=1" \
+  -DFETCHCONTENT_SOURCE_DIR_SLANG_DIST=/path/to/slang-wasm64
+```
+
+The build takes about 15 minutes, and every SlangKit test passes against it.
+Threaded builds (`-pthread`) are not covered yet.
 
 The compiler adds about 22 MB to the module, or 9.5 MB compressed with gzip.
 Link with `-sALLOW_MEMORY_GROWTH=1`; a compile needs more than Emscripten's
