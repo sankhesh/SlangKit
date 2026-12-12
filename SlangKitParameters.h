@@ -10,32 +10,33 @@
 #include <string>
 #include <vector>
 
-namespace slangkit {
+namespace slangkit
+{
 
 struct BindingPlan
 {
   struct Block
   {
-    std::string               name;
-    uint32_t                  group     = 0;
-    uint32_t                  binding   = 0;
-    uint64_t                  sizeBytes = 0;
+    std::string name;
+    uint32_t group = 0;
+    uint32_t binding = 0;
+    uint64_t sizeBytes = 0;
     std::vector<UniformField> fields;
   };
 
   struct Resource
   {
-    std::string      name;
-    std::string      field;
-    uint32_t         group         = 0;
-    uint32_t         binding       = 0;
-    BindingKind      kind          = BindingKind::Other;
+    std::string name;
+    std::string field;
+    uint32_t group = 0;
+    uint32_t binding = 0;
+    BindingKind kind = BindingKind::Other;
     TextureDimension viewDimension = TextureDimension::None;
-    int              texture       = -1;
+    int texture = -1;
   };
 
-  std::vector<Block>            blocks;
-  std::vector<Resource>         resources;
+  std::vector<Block> blocks;
+  std::vector<Resource> resources;
   std::vector<ReflectedBinding> unsupported;
 
   SLANGKIT_EXPORT bool operator==(const BindingPlan& other) const;
@@ -44,10 +45,10 @@ struct BindingPlan
 
 struct HostValue
 {
-  ScalarType  scalar = ScalarType::Float32;
-  uint32_t    width  = 1;
-  uint32_t    runs   = 1;
-  const void* data   = nullptr;
+  ScalarType scalar = ScalarType::Float32;
+  uint32_t width = 1;
+  uint32_t runs = 1;
+  const void* data = nullptr;
 };
 
 enum class PackStatus

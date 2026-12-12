@@ -21,6 +21,19 @@ defaults:
     shell: bash
 
 jobs:
+  format:
+    name: clang-format
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Format with the clang-format version VTK uses
+        run: git ls-files '*.h' '*.cpp' | xargs pipx run clang-format==18.1.8 -i
+      - name: Fail on any difference
+        run: git diff --exit-code
+
   build:
     name: ${{ matrix.name }}
     runs-on: ${{ matrix.os }}
@@ -43,10 +56,10 @@ jobs:
             cxxflags: -Wall -Wextra -Werror
           - name: Windows x86_64
             os: windows-2025
-            cxxflags: ""
+            cxxflags: -WX
           - name: Windows arm64
             os: windows-11-arm
-            cxxflags: ""
+            cxxflags: -WX
     env:
       CXXFLAGS: ${{ matrix.cxxflags }}
     steps:
