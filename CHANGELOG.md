@@ -24,7 +24,8 @@ are in the Git history.
   bindings as JSON, and `skc --version` prints the SlangKit and Slang
   versions.
 - A Python package, `slangkit`: one wheel per platform with the SDK, `skc`
-  and a Python API to compile, reflect and read the parameter schema.
+  and a Python API to compile, reflect and read the parameter schema. Other
+  wheels can link against the SlangKit it carries; see `python/README.md`.
 - `tests/package` builds a consumer against an installed SlangKit.
 - Contributor, security and compatibility documentation.
 
