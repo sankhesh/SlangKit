@@ -603,6 +603,7 @@ VolumeResult marchSamples<S : IVolumeSampler, T : ITransferFunction, M : IMacroc
         }
         VolumeSample s = volumeSample(ray, m, t, step);
         if (!user.clip(s)) {
+            isoSeen = false;
             t += step;
             continue;
         }

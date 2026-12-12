@@ -87,7 +87,9 @@ cells its transfer function empties before any hook runs, so `opacity()` cannot
 make those visible. With `VolumeMarch.skipEmpty`, a maximum or minimum intensity
 projection steps over the cells that cannot move the value its ray is sure to
 reach; a `clip()` can hide the samples that value counts on, so leave
-`skipEmpty` off for a projection whose hooks clip. `color()` and `lit()` change
+`skipEmpty` off for a projection whose hooks clip. An isosurface is found
+between two samples that `clip()` both keeps, so none is drawn across the
+samples it rejects. `color()` and `lit()` change
 the color only: what they write to `opacity` is not used.
 `VolumeSample.gradient` is the scalar gradient when the
 march computed one for lighting or for gradient opacity, and zero otherwise.
