@@ -141,8 +141,7 @@ bool BindingPlan::operator==(const BindingPlan& other) const
       });
   const bool sameUnsupported = std::equal(unsupported.begin(), unsupported.end(),
     other.unsupported.begin(), other.unsupported.end(),
-    [](const ReflectedBinding& x, const ReflectedBinding& y)
-    {
+    [](const ReflectedBinding& x, const ReflectedBinding& y) {
       return x.name == y.name && x.group == y.group && x.binding == y.binding && x.kind == y.kind;
     });
   return sameBlocks && sameResources && sameUnsupported;
