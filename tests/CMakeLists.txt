@@ -23,11 +23,19 @@ if(TARGET skc)
   endfunction()
 
   skc_test(Usage 2 "give one program")
+  skc_test(Version 0 "^skc ${PROJECT_VERSION} .Slang " --version)
   skc_test(Program 0 "" ${_data}/surface_host.slang --no-tint)
   skc_test(Reflect 0 "group 0 binding 0: scene" ${_data}/surface_host.slang --reflect --no-tint)
   skc_test(Schema 0 "hooks.amount.*Range.*Amount"
     ${_data}/surface_host.slang -m ${_data}/good_hooks.slang -s IShaderHooks=Halve --schema -
     --no-tint)
+  skc_test(ReflectJson 0 "name.: .hooks.amount., .type.: .float., .scalar.: .float."
+    ${_data}/surface_host.slang -m ${_data}/good_hooks.slang -s IShaderHooks=Halve
+    --reflect-json - --no-tint)
+  skc_test(Spirv 0 "" ${_data}/surface_host.slang --target spirv
+    -o ${CMAKE_CURRENT_BINARY_DIR}/surface_host.spv)
+  skc_test(SpirvToStdout 2 "SPIR-V is binary" ${_data}/surface_host.slang --target spirv -o -)
+  skc_test(BadTarget 2 "bad argument" ${_data}/surface_host.slang --target glsl)
   skc_test(BrokenModule 1 "undefinedAmount"
     ${_data}/surface_host.slang -m ${_data}/broken_hooks.slang -s IShaderHooks=Broken --no-tint)
   skc_test(NonUniformWithoutTint 0 ""

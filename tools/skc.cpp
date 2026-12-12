@@ -4,6 +4,7 @@
 #include "SlangKitCompiler.h"
 #include "SlangKitParameters.h"
 #include "SlangKitReproducer.h"
+#include "SlangKitVersion.h"
 
 #include <cstdio>
 #include <cstdlib>
@@ -40,8 +41,12 @@ the WGSL with tint when one is available.
   -I DIR             search path (repeatable)
   -D NAME[=VALUE]    define (repeatable)
   -s IFACE=TYPE      specialize an interface (replaces it in a bundle)
-  -o FILE            write the WGSL to FILE ('-' for stdout)
+  -o FILE            write the WGSL to FILE ('-' for stdout), or the SPIR-V
+                     to FILE with --target spirv
+  --target TARGET    wgsl (default) or spirv
   --reflect          print the bindings and their uniform fields
+  --reflect-json FILE
+                     write the bindings as JSON ('-' for stdout)
   --schema FILE      write the parameter schema as JSON ('-' for stdout)
   --parameters NAME  top-level parameter the schema covers (repeatable;
                      default: shading and hookBlock)
@@ -50,6 +55,7 @@ the WGSL with tint when one is available.
   --no-tint          do not validate the WGSL
   --dump DIR         write a reproducer bundle under DIR
   --label NAME       name of the bundle
+  --version          print the SlangKit and Slang versions
   -h, --help         show this help
 )";
 
@@ -192,7 +198,7 @@ bool validateWithTint(const std::string& tint, const std::string& wgsl, std::str
 
 int run(int argc, char** argv)
 {
-  std::string program, replay, outputPath, schemaPath, tint, dumpDir, label;
+  std::string program, replay, outputPath, schemaPath, reflectPath, target, tint, dumpDir, label;
   std::vector<std::string> entries, modules, searchPaths;
   std::vector<std::pair<std::string, std::string>> defines, specializations;
   std::set<std::string> parameters;
@@ -215,6 +221,13 @@ int run(int argc, char** argv)
       std::fputs(kUsage, stdout);
       return 0;
     }
+    else if (arg == "--version")
+    {
+      std::printf("skc %s (Slang %s)\n", SLANGKIT_VERSION_STRING,
+        slangkit::Compiler::slangAvailable() ? slangkit::Compiler::slangVersion().c_str()
+                                             : "unavailable");
+      return 0;
+    }
     else if (arg == "-e")
       ok = value(v) && (entries.push_back(v), true);
     else if (arg == "-m")
@@ -230,8 +243,12 @@ int run(int argc, char** argv)
       ok = value(outputPath);
     else if (arg == "--replay")
       ok = value(replay);
+    else if (arg == "--target")
+      ok = value(target) && (target == "wgsl" || target == "spirv");
     else if (arg == "--reflect")
       reflect = true;
+    else if (arg == "--reflect-json")
+      ok = value(reflectPath);
     else if (arg == "--schema")
       ok = value(schemaPath);
     else if (arg == "--parameters")
@@ -296,7 +313,14 @@ int run(int argc, char** argv)
     replace(r.options.specializations, s);
   if (!label.empty())
     r.options.label = label;
+  if (!target.empty())
+    r.options.target = target == "spirv" ? slangkit::Target::SPIRV : slangkit::Target::WGSL;
   r.options.reflect = true;
+  if (r.options.target == slangkit::Target::SPIRV && outputPath == "-")
+  {
+    std::fprintf(stderr, "skc: SPIR-V is binary; give -o a file\n");
+    return 2;
+  }
 
   slangkit::Compiler compiler;
   if (!slangkit::Compiler::slangAvailable())
@@ -318,13 +342,21 @@ int run(int argc, char** argv)
     return 1;
   }
 
-  if (!outputPath.empty() && !writeOutput(outputPath, a.wgsl))
+  const std::string code = a.target == slangkit::Target::SPIRV
+    ? std::string(reinterpret_cast<const char*>(a.spirv.data()), a.spirv.size() * sizeof(uint32_t))
+    : a.wgsl;
+  if (!outputPath.empty() && !writeOutput(outputPath, code))
   {
     std::fprintf(stderr, "skc: cannot write %s\n", outputPath.c_str());
     return 1;
   }
   if (reflect)
     std::fputs(reflection(a).c_str(), stdout);
+  if (!reflectPath.empty() && !writeOutput(reflectPath, slangkit::reflectionJson(a)))
+  {
+    std::fprintf(stderr, "skc: cannot write %s\n", reflectPath.c_str());
+    return 1;
+  }
   if (!schemaPath.empty())
   {
     if (parameters.empty())

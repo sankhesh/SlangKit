@@ -256,6 +256,18 @@ void testSchema(slangkit::Compiler& compiler)
   check(slangkit::parameterSchema(slangkit::BindingPlan()) ==
       "{\n  \"blocks\": [],\n  \"resources\": []\n}\n",
     "an empty plan has empty lists");
+
+  const std::string reflection = slangkit::reflectionJson(a);
+  check(
+    contains(reflection, R"("name": "hookBlock", "group": 2, "binding": 0, "kind": "uniform")") &&
+      contains(reflection, R"("dimension": "none", "used": true, "sizeBytes": )") &&
+      contains(reflection, R"("name": "hooks.tint", "type": "float3", "scalar": "float")"),
+    "the reflection lists every binding with its fields");
+  check(contains(reflection, R"("kind": "texture", "dimension": "2d")") &&
+      contains(reflection, R"("kind": "sampler")"),
+    "the reflection lists textures and samplers");
+  check(slangkit::reflectionJson(slangkit::Artifact()) == "{\n  \"bindings\": []\n}\n",
+    "an artifact without bindings has an empty list");
 }
 
 }

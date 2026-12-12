@@ -76,4 +76,6 @@ SLANGKIT_EXPORT std::vector<std::string> unmatched(
 
 SLANGKIT_EXPORT std::string parameterSchema(const BindingPlan& plan);
 
+SLANGKIT_EXPORT std::string reflectionJson(const Artifact& artifact);
+
 }
