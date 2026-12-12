@@ -7,6 +7,8 @@ The package carries the SlangKit SDK (the library, its headers, the CMake
 package and ``skc``) and a small Python API on top of ``skc``.
 """
 
+import os as _os
+import sys as _sys
 from importlib import metadata as _metadata
 
 from ._api import (
@@ -22,6 +24,11 @@ from ._api import (
     slang_version,
 )
 from ._paths import cmake_dir, include_dir, library_dir, root, shader_dir, skc
+
+# Lets extension modules in other packages find the SlangKit and Slang DLLs once slangkit is
+# imported. Linux and macOS use a relative rpath instead; see python/README.md.
+if _sys.platform == "win32" and (root() / "bin").is_dir():
+    _dll_directory = _os.add_dll_directory(str(root() / "bin"))
 
 try:
     __version__ = _metadata.version("slangkit")
