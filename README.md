@@ -110,8 +110,10 @@ cmake --install build --prefix /path/to/install
 ```
 
 The install holds the headers, the shared library with the Slang runtime it
-needs, `skc`, the CMake package, the shared module sources, and both licenses
-under `share/SlangKit/licenses`.
+needs, `skc`, the CMake package, the shared module sources, both licenses
+under `share/SlangKit/licenses`, and an SPDX SBOM,
+`share/SlangKit/SlangKit.spdx.json`, that names the Slang release it was
+built with.
 
 | Option | Default | Effect |
 | --- | --- | --- |
@@ -305,6 +307,7 @@ Bug reports, fixes and new shared interfaces are welcome.
 - [CHANGELOG.md](CHANGELOG.md): changes a renderer could notice.
 - [SECURITY.md](SECURITY.md): how to report a vulnerability, and what
   SlangKit trusts.
+- [RELEASING.md](RELEASING.md): what a release contains and how one is made.
 
 ## License
 
