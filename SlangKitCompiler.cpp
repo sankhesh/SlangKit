@@ -555,7 +555,8 @@ bool deserialize(const std::string& data, const std::string& key, Artifact& a)
     if (code.size() % sizeof(uint32_t) != 0)
       return false;
     a.spirv.resize(code.size() / sizeof(uint32_t));
-    std::memcpy(a.spirv.data(), code.data(), code.size());
+    if (!code.empty())
+      std::memcpy(a.spirv.data(), code.data(), code.size());
   }
   uint64_t count = r.u64();
   for (uint64_t i = 0; r.ok && i < count; ++i)
@@ -1037,7 +1038,8 @@ struct Compiler::SlangState
     else
     {
       a.spirv.resize(code->getBufferSize() / sizeof(uint32_t));
-      std::memcpy(a.spirv.data(), data, a.spirv.size() * sizeof(uint32_t));
+      if (!a.spirv.empty())
+        std::memcpy(a.spirv.data(), data, a.spirv.size() * sizeof(uint32_t));
     }
     return a;
   }

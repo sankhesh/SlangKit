@@ -63,7 +63,9 @@ Add or update a test with every change in behavior.
 - `tests/fuzz` holds libFuzzer targets for the code that reads files back:
   the disk cache and reproducer bundles. Build them with Clang and
   `-DSLANGKIT_BUILD_FUZZERS=ON`, then run `ctest -R Fuzz`. A change to
-  either reader, or a new one, should come with a fuzz target.
+  either reader, or a new one, should come with a fuzz target. An input that
+  finds a bug goes in `tests/fuzz/corpus/<target>` with the fix, so every
+  later run replays it.
 - `python/tests` covers the Python package. Run it against any install with
   `SLANGKIT_ROOT=<prefix> PYTHONPATH=python python -m unittest discover -s python/tests`,
   or against a wheel after `pip install .`.
