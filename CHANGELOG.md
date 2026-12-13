@@ -11,6 +11,10 @@ are in the Git history.
 
 ### Added
 
+- `planBindings()` plans read-only storage buffers (`StructuredBuffer`) as
+  resources. `VertexContext` and `FragmentContext` carry the draw's
+  `instanceId`, and `FragmentContext` the fragment's model position, the
+  model-to-clip transform and the viewport size.
 - Prebuilt Slang is downloaded for Linux aarch64 and Windows arm64 as well as
   the platforms supported before.
 - An install includes the SlangKit and Slang licenses under
