@@ -1121,6 +1121,83 @@ void rayGen()
     "reflection: bindings of a stage without a Stage bit are used");
 }
 
+void testReflectionDetails()
+{
+  using slangkit::ScalarType;
+  const char* program = R"(
+import slangkit_attributes;
+[SpecializationConstant] const int kMode = 1;
+[vk::constant_id(7)] const bool kFlag = false;
+struct Block { float4x4 m; float a[3]; };
+[vk::binding(0, 0)] [Label("Color")] Texture2D<float4> colorTex;
+[vk::binding(1, 0)] Texture2D<uint4> idTex;
+[vk::binding(2, 0)] Texture2DMS<float4> msTex;
+[vk::binding(3, 0)] SamplerState samp;
+[vk::binding(4, 0)] ConstantBuffer<Block> blk;
+struct VOut { float4 pos : SV_Position; };
+[shader("vertex")]
+VOut vmain(uint id : SV_VertexID)
+{
+  VOut o;
+  o.pos = mul(blk.m, float4(float(id), 0.f, 0.f, 1.f));
+  return o;
+}
+[shader("fragment")]
+float4 fmain(VOut i) : SV_Target
+{
+  float4 c = colorTex.Sample(samp, i.pos.xy) + float4(idTex.Load(int3(0)).x) +
+    msTex.Load(int2(0), 0);
+  return kFlag ? c * kMode : c + blk.a[1];
+}
+)";
+  const std::string dir = std::string(SLANGKIT_TEST_TMP_DIR) + "/cache-details";
+  std::error_code ec;
+  std::filesystem::remove_all(dir, ec);
+  slangkit::CompileOptions o;
+  o.reflect = true;
+  const uint32_t vertex = static_cast<uint32_t>(slangkit::Stage::Vertex);
+  const uint32_t fragment = static_cast<uint32_t>(slangkit::Stage::Fragment);
+  for (const char* pass : { "", " from the disk cache" })
+  {
+    slangkit::Compiler c;
+    c.setCacheDirectory(dir);
+    slangkit::Artifact a = c.compileSource(program, { "vmain", "fmain" }, o);
+    if (!a)
+      std::printf("%s", a.diagnostics.c_str());
+    const std::string suffix = pass;
+    check(a.fromCache == !suffix.empty(), ("reflection details compile" + suffix).c_str());
+
+    const auto* color = byName(a, "colorTex");
+    const auto* id = byName(a, "idTex");
+    const auto* ms = byName(a, "msTex");
+    const auto* blk = byName(a, "blk");
+    check(color && color->stages == fragment && blk && blk->stages == (vertex | fragment),
+      ("reflection: each binding reports the stages that use it" + suffix).c_str());
+    check(color && color->sampleType == ScalarType::Float32 && !color->multisampled && id &&
+        id->sampleType == ScalarType::UInt32 && ms && ms->multisampled,
+      ("reflection: textures report their sample type and multisampling" + suffix).c_str());
+    check(color && color->attributes.size() == 1 && color->attributes[0].name == "Label" &&
+        color->attributes[0].arguments.size() == 1 && color->attributes[0].arguments[0] == "Color",
+      ("reflection: bindings report their user attributes" + suffix).c_str());
+    check(field(blk, "m") && field(blk, "m")->columnMajor && field(blk, "a") &&
+        field(blk, "a")->count == 3,
+      ("reflection: fields report matrix layout and array length" + suffix).c_str());
+
+    const slangkit::ReflectedConstant* mode = nullptr;
+    const slangkit::ReflectedConstant* flag = nullptr;
+    for (const auto& k : a.constants)
+    {
+      mode = k.name == "kMode" ? &k : mode;
+      flag = k.name == "kFlag" ? &k : flag;
+    }
+    check(a.constants.size() == 2 && mode && mode->id == 0 && mode->scalar == ScalarType::Int32 &&
+        !mode->isBool && flag && flag->id == 7 && flag->isBool &&
+        a.wgsl.find("@id(0)") != std::string::npos && a.wgsl.find("@id(7)") != std::string::npos,
+      ("reflection: specialization constants report their WGSL ids" + suffix).c_str());
+  }
+  std::filesystem::remove_all(dir, ec);
+}
+
 void testFieldShapes(slangkit::Compiler& compiler)
 {
   using slangkit::ScalarType;
@@ -1240,6 +1317,23 @@ void run(uint3 id : SV_DispatchThreadID) { data[id.x] = helperValue(); }
       r.options.moduleSources == withSources.moduleSources &&
       fresh.compileSource(r.source, r.entryPoints, r.options).wgsl == imported.wgsl,
     "a bundle with module sources replays to the same WGSL");
+
+  bool confined = true;
+  for (const std::string& file : { std::string("../with-sources/module-source0.slang"),
+         (sourcesBundle / "module-source0.slang").string(), std::string("module-source1.slang") })
+  {
+    std::ofstream(sourcesBundle / "options.txt", std::ios::trunc)
+      << "label with-sources\nmodule-source helpers=" << file << "\n";
+    confined =
+      confined && !slangkit::readReproducer(sourcesBundle.string(), r, error) && !error.empty();
+  }
+  check(confined, "a bundle reads module sources only from the files its writer names");
+
+  std::ofstream(sourcesBundle / "options.txt", std::ios::binary | std::ios::trunc)
+    << "label with-sources\r\nmodule-source helpers=module-source0.slang\r\n";
+  check(slangkit::readReproducer(sourcesBundle.string(), r, error) &&
+      r.options.label == "with-sources" && r.options.moduleSources == withSources.moduleSources,
+    "a bundle written with Windows line endings reads the same");
 
   slangkit::Artifact shapes = compiler.compileSource(kShapes);
   fs::path unlabeled;
@@ -1387,6 +1481,7 @@ int main()
     testReflection(compiler);
     testNestedReflection(compiler);
     testUsedOutsideStageBits(compiler);
+    testReflectionDetails();
     testFieldShapes(compiler);
     testTextureDimensions();
     testSpecialization(compiler);
