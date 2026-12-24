@@ -17,7 +17,10 @@ and lighting models.
 
 The [playground](https://sankhesh.github.io/SlangKit/) runs SlangKit and the
 Slang compiler in the browser: edit a hook and watch a WebGPU renderer pick
-it up, with controls drawn from the hook's reflected parameters.
+it up, with controls drawn from the hook's reflected parameters. It has a
+surface renderer and a volume ray caster, an example for every hook of each,
+and examples for scientific and medical visualization, such as isosurfaces,
+uncertainty, and a radiologist's window on a head phantom.
 
 Two renderers use it:
 
@@ -49,8 +52,8 @@ and packed uniform data with one library:
 | --- | --- | --- |
 | Compile | `Compiler::compileSource()`, `compileProgram()` | Slang to WGSL or SPIR-V, with defines, search paths and user modules. `modules` links every module given, `moduleSources` supplies a module by name only when the program imports it (the key is the module name, without `-`). Diagnostics come back as text in the `Artifact`, never printed |
 | Specialize | `CompileOptions::specializations` | Interface name to type name. An interface left out uses the program's `Default_<Interface>` typealias |
-| Reflect | `CompileOptions::reflect`, `Artifact::bindings` | Every binding with its group, kind and size; uniform fields with offsets, scalar types, shapes and `[Range]`/`[Label]` attributes; texture view dimensions |
-| Plan and pack | `planBindings()`, `findField()`, `blockBytes()`, `pack()`, `unmatched()`, `parameterSchema()`, `reflectionJson()` | The blocks and resources the renderer doesn't own, packed from reflection, a JSON schema a UI can build controls from, and every reflected binding as JSON for other tools |
+| Reflect | `CompileOptions::reflect`, `Artifact::bindings`, `Artifact::constants` | Every binding with its group, kind, size, attributes and the stages that use it; uniform fields with offsets, scalar types, shapes, array lengths, matrix layout and `[Range]`/`[Label]` attributes; texture view dimensions, texel types and multisampling; specialization constants with their ids |
+| Plan and pack | `planBindings()`, `findField()`, `blockBytes()`, `pack()`, `unmatched()`, `parameterSchema()`, `reflectionJson()` | The blocks and resources the renderer doesn't own, packed from reflection, a JSON schema a UI can build controls from, and every reflected binding as JSON for other tools. The JSON leaves out stages, texel types, multisampling, array lengths, matrix layout, the attributes of a binding and specialization constants, which are in the `Artifact` |
 | Precompile | `Program::precompiled` | A matching artifact returned without starting Slang when defines, user modules, specializations and search paths are empty and reflection is disabled |
 | Cache | `setCacheDirectory()` | Memory and optional disk caches for eligible requests, keyed on compilation inputs, the Slang version and shared-module source hash. Requests with search paths bypass both caches |
 | Reproduce | `setDumpDirectory()`, `SLANGKIT_DUMP_DIR`, `skc` | Capture compiler requests, including cache hits and failures on the dump path, for replay outside the renderer. Precompiled returns bypass dumping |
@@ -69,7 +72,7 @@ them to a directory for editors and other tools.
 
 | Module | Contents |
 | --- | --- |
-| `slangkit_shading` | `IMaterial`, `ILightingModel`, `INormalModifier`, `ISurfaceOutput`, `IVertexModifier`, their sample structs, and defaults: `HostDrivenMaterial`, `HostDrivenLighting`, `PhongLighting`, `LambertLighting`, `CookTorranceLighting`, `GeometricNormal`, `StandardOutput`, `IdentityVertex` |
+| `slangkit_shading` | `IMaterial`, `ILightingModel`, `INormalModifier`, `ISurfaceOutput`, `IVertexModifier`, their sample structs, and defaults: `HostDrivenMaterial`, `HostDrivenLighting`, `PhongLighting`, `LambertLighting`, `CookTorranceLighting`, `GeometricNormal`, `StandardOutput`, `IdentityVertex`. `isHostDriven()` on a material or lighting model tells a renderer to keep its own code for that stage |
 | `slangkit_hooks` | `IShaderHooks` (`vertex`, `position`, `clip`, `color`, `normal`, `shadow`, `lit`, `output`, each a no-op unless overridden), `VertexContext`, `FragmentContext`, `ShadowContext`, `DefaultHooks`, `HookBlock<H>` |
 | `slangkit_surface` | `ISurfaceSource` and the shading sequence both renderers share: `shadeVertex()`, `shadeSurface()` |
 | `slangkit_volume` | `IVolumeSampler`, `ITransferFunction`, `IMacrocells`, `IVolumeHooks` and `marchVolume()`, a single volume ray march with every blend mode, empty-space skipping and intensity projection pruning; `IVolumeShaderHooks` (`clip`, `opacity`, `color`, `scatter`, `lit`, `output`, each a no-op unless overridden), `VolumeSample`, `VolumeScatter`, `DefaultVolumeShaderHooks` and `VolumeHookBlock<H>`, with which a user's module changes the samples of the march; `henyeyGreenstein()`, `volumeScatter()` and `scatterLight()` for the light a sample scatters toward the eye; plus ray setup, opacity correction, VTK's volume lighting and `classifyCell()` for macrocell classification |
@@ -266,7 +269,10 @@ precompiled programs.
 
 ### Use it from JavaScript
 
-`site/` holds the playground, a small WebGPU renderer that uses this module.
+`site/` holds the playground, a page with two small WebGPU renderers that use
+this module: `host.slang` shades a surface and `volume.slang` marches a volume.
+Its examples are in `site/examples`, listed with their parameter values in
+`index.json`, and the `SlangKit.SiteExamples` test compiles each one.
 `cmake --build build-wasm --target SlangKitSite` puts the page and the module
 together in `build-wasm/site`; serve that directory with any static file
 server, for example `python -m http.server -d build-wasm/site`.
