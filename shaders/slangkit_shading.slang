@@ -6,7 +6,7 @@ import slangkit_core;
 __exported import slangkit_attributes;
 
 public static const int kShadingInterfaceVersion = 3;
-public static const int kShadingInterfaceRevision = 0;
+public static const int kShadingInterfaceRevision = 1;
 
 public struct HostMaterial
 {
@@ -67,6 +67,7 @@ public struct LightSample
 public interface IMaterial
 {
     MaterialSample evaluate(SurfaceSample s);
+    bool isHostDriven() { return false; }
 };
 
 public interface ILightingModel
@@ -74,6 +75,7 @@ public interface ILightingModel
     float3 direct(MaterialSample m, SurfaceSample s, LightSample light);
     float3 ambient(MaterialSample m, SurfaceSample s, float3 ambientRadiance);
     float3 resolve(float3 radiance, MaterialSample m);
+    bool isHostDriven() { return false; }
 };
 
 public interface INormalModifier
@@ -151,6 +153,16 @@ public struct HostDrivenMaterial : IMaterial
         m.specularPower = s.host.specularPower;
         return m;
     }
+    public override bool isHostDriven() { return true; }
+};
+
+// The renderer computes the lighting itself, so these methods return no light.
+public struct HostDrivenLighting : ILightingModel
+{
+    public float3 direct(MaterialSample m, SurfaceSample s, LightSample light) { return float3(0.f); }
+    public float3 ambient(MaterialSample m, SurfaceSample s, float3 ambientRadiance) { return float3(0.f); }
+    public float3 resolve(float3 radiance, MaterialSample m) { return radiance; }
+    public override bool isHostDriven() { return true; }
 };
 
 public struct PhongLighting : ILightingModel

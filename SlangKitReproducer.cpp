@@ -51,6 +51,12 @@ std::pair<std::string, std::string> splitPair(const std::string& text)
   return { text.substr(0, eq), text.substr(eq + 1) };
 }
 
+// The file of the i-th entry of CompileOptions::moduleSources in a bundle
+std::string moduleSourceFile(size_t i)
+{
+  return "module-source" + std::to_string(i) + ".slang";
+}
+
 std::string optionsText(const Reproducer& r)
 {
   std::string text;
@@ -65,6 +71,9 @@ std::string optionsText(const Reproducer& r)
     text += "specialize " + s.first + "=" + s.second + "\n";
   for (const std::string& p : r.options.searchPaths)
     text += "search-path " + p + "\n";
+  size_t i = 0;
+  for (const auto& m : r.options.moduleSources)
+    text += "module-source " + m.first + "=" + moduleSourceFile(i++) + "\n";
   return text;
 }
 
@@ -80,6 +89,8 @@ std::string reproducerName(const Reproducer& reproducer)
       all += '\0' + m;
     for (const std::string& m : reproducer.options.modules)
       all += '\0' + m;
+    for (const auto& m : reproducer.options.moduleSources)
+      all += '\0' + m.second;
     std::ostringstream ss;
     ss << "compile-" << std::hex << hash(all);
     return ss.str();
@@ -106,6 +117,10 @@ bool writeReproducer(
       dir / ("program-module" + std::to_string(i) + ".slang"), reproducer.programModules[i]);
   for (size_t i = 0; ok && i < reproducer.options.modules.size(); ++i)
     ok = writeFile(dir / ("module" + std::to_string(i) + ".slang"), reproducer.options.modules[i]);
+  size_t i = 0;
+  for (auto it = reproducer.options.moduleSources.begin();
+       ok && it != reproducer.options.moduleSources.end(); ++it)
+    ok = writeFile(dir / moduleSourceFile(i++), it->second);
   if (ok && artifact.target == Target::WGSL && !artifact.wgsl.empty())
     ok = writeFile(dir / "output.wgsl", artifact.wgsl);
   if (ok && artifact.target == Target::SPIRV && !artifact.spirv.empty())
@@ -144,6 +159,18 @@ bool readReproducer(const std::string& directory, Reproducer& reproducer, std::s
       reproducer.options.specializations.push_back(splitPair(value));
     else if (key == "search-path")
       reproducer.options.searchPaths.push_back(value);
+    else if (key == "module-source")
+    {
+      const auto nameAndFile = splitPair(value);
+      std::string source;
+      if (!readFile(dir / nameAndFile.second, source))
+      {
+        error = "no " + nameAndFile.second + " for module '" + nameAndFile.first + "' in " +
+          directory;
+        return false;
+      }
+      reproducer.options.moduleSources[nameAndFile.first] = std::move(source);
+    }
     else if (!key.empty())
     {
       error = "unknown option '" + key + "' in " + (dir / "options.txt").string();

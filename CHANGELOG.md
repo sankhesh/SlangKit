@@ -9,10 +9,22 @@ are in the Git history.
 
 ## Unreleased
 
-Module interfaces: shading 3.0, hooks 2.0, surface 2.0, volume 3.1, intersect 1.0.
+Module interfaces: shading 3.1, hooks 2.0, surface 2.0, volume 3.1, intersect 1.0.
 
 ### Added
 
+- `IMaterial::isHostDriven()` and `ILightingModel::isHostDriven()`, with
+  defaults that return false. `HostDrivenMaterial` and the new
+  `HostDrivenLighting` return true, so a renderer can keep its own material
+  and lighting code for them. A renderer's own lighting type can return true
+  too.
+- `CompileOptions::moduleSources` supplies modules as source text by name.
+  Unlike `modules`, a module is compiled only when the program imports it.
+- Reflection reports the stages that use each binding (`stages`, a mask of
+  `Stage` bits), the texel type and multisampling of textures, each binding's
+  user attributes, the length of an array field (`count`) and whether a
+  matrix is column-major (`columnMajor`). `Artifact::constants` lists the
+  specialization constants with their ids.
 - `planBindings()` plans read-only storage buffers (`StructuredBuffer`) as
   resources. `VertexContext` and `FragmentContext` carry the draw's
   `instanceId`, and `FragmentContext` the fragment's model position, the
@@ -82,6 +94,8 @@ Module interfaces: shading 3.0, hooks 2.0, surface 2.0, volume 3.1, intersect 1.
 
 ### Changed
 
+- The disk cache format is `SLANGKIT-CACHE-6`. Entries written by earlier
+  versions are ignored and compiled again.
 - The shared library exports only the `SLANGKIT_EXPORT` API. Symbols that
   were visible by accident are now hidden.
 - The library has a `SOVERSION`, so its installed name changes to

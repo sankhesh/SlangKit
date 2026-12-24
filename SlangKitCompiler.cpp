@@ -4,6 +4,7 @@
 #include "SlangKitCompiler.h"
 #include "SlangKitReproducer.h"
 
+#include <algorithm>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
@@ -226,6 +227,7 @@ void fieldShape(slang::TypeLayoutReflection* type, UniformField& field)
       const bool rowMajor = type->getMatrixLayoutMode() == SLANG_MATRIX_LAYOUT_ROW_MAJOR;
       width = rowMajor ? type->getColumnCount() : type->getRowCount();
       runs = rowMajor ? type->getRowCount() : type->getColumnCount();
+      field.columnMajor = !rowMajor;
       break;
     }
     default:
@@ -246,6 +248,7 @@ void fieldShape(slang::TypeLayoutReflection* type, UniformField& field)
   field.scalar = scalar;
   field.width = width;
   field.runs = static_cast<uint32_t>(count * runs);
+  field.count = count;
   field.stride = stride;
 }
 
@@ -379,7 +382,33 @@ void walkParameter(slang::VariableLayoutReflection* v, uint32_t space, uint32_t 
   b.binding = here;
   b.kind = bindingKind(type);
   b.viewDimension = textureDimension(type);
+  if (b.viewDimension != TextureDimension::None)
+  {
+    b.multisampled = (type->getResourceShape() & SLANG_TEXTURE_MULTISAMPLE_FLAG) != 0;
+    if (slang::TypeReflection* texel = type->getType()->getResourceResultType())
+      b.sampleType = scalarType(texel->getScalarType());
+  }
+  if (slang::VariableReflection* variable = v->getVariable())
+  {
+    for (unsigned i = 0; i < variable->getUserAttributeCount(); ++i)
+      b.attributes.push_back(userAttribute(variable->getUserAttributeByIndex(i)));
+  }
   out.push_back(std::move(b));
+}
+
+uint32_t stageBit(SlangStage stage)
+{
+  switch (stage)
+  {
+    case SLANG_STAGE_VERTEX:
+      return static_cast<uint32_t>(Stage::Vertex);
+    case SLANG_STAGE_FRAGMENT:
+      return static_cast<uint32_t>(Stage::Fragment);
+    case SLANG_STAGE_COMPUTE:
+      return static_cast<uint32_t>(Stage::Compute);
+    default:
+      return 0;
+  }
 }
 
 std::vector<ReflectedBinding> reflectBindings(slang::IComponentType* linked, SlangInt entryCount)
@@ -400,21 +429,55 @@ std::vector<ReflectedBinding> reflectBindings(slang::IComponentType* linked, Sla
 
   for (ReflectedBinding& b : bindings)
   {
+    // A stage without a Stage bit (ray tracing, mesh...) still counts as a use.
     bool usedAnywhere = false;
-    for (SlangInt e = 0; e < entryCount && !usedAnywhere; ++e)
+    b.stages = 0;
+    for (SlangInt e = 0; e < entryCount; ++e)
     {
+      const uint32_t bit = stageBit(layout->getEntryPointByIndex(e)->getStage());
       Slang::ComPtr<slang::IMetadata> metadata;
       bool used = false;
       if (SLANG_SUCCEEDED(linked->getEntryPointMetadata(e, 0, metadata.writeRef())) &&
         SLANG_SUCCEEDED(metadata->isParameterLocationUsed(
           SLANG_PARAMETER_CATEGORY_DESCRIPTOR_TABLE_SLOT, b.group, b.binding, used)))
-        usedAnywhere = used;
+      {
+        if (used)
+        {
+          usedAnywhere = true;
+          b.stages |= bit;
+        }
+      }
       else
+      {
         usedAnywhere = true;
+        b.stages |= bit;
+      }
     }
     b.used = usedAnywhere;
   }
   return bindings;
+}
+
+std::vector<ReflectedConstant> reflectConstants(slang::IComponentType* linked)
+{
+  std::vector<ReflectedConstant> out;
+  slang::ProgramLayout* layout = linked->getLayout(0);
+  if (!layout)
+    return out;
+  for (unsigned i = 0; i < layout->getParameterCount(); ++i)
+  {
+    slang::VariableLayoutReflection* p = layout->getParameterByIndex(i);
+    if (p->getCategory() != slang::ParameterCategory::SpecializationConstant)
+      continue;
+    ReflectedConstant c;
+    c.name = p->getName() ? p->getName() : "";
+    c.id = static_cast<uint32_t>(p->getOffset(SLANG_PARAMETER_CATEGORY_SPECIALIZATION_CONSTANT));
+    const auto scalar = p->getTypeLayout()->getType()->getScalarType();
+    c.isBool = scalar == slang::TypeReflection::ScalarType::Bool;
+    c.scalar = scalarType(scalar);
+    out.push_back(std::move(c));
+  }
+  return out;
 }
 
 uint64_t fnv1a(std::string_view s)
@@ -490,7 +553,35 @@ struct Reader
   }
 };
 
-constexpr std::string_view kCacheMagic = "SLANGKIT-CACHE-5\n";
+void putAttributes(std::string& out, const std::vector<UserAttribute>& attributes)
+{
+  putU64(out, attributes.size());
+  for (const UserAttribute& attribute : attributes)
+  {
+    putStr(out, attribute.name);
+    putU64(out, attribute.arguments.size());
+    for (const std::string& argument : attribute.arguments)
+      putStr(out, argument);
+  }
+}
+
+std::vector<UserAttribute> getAttributes(Reader& r)
+{
+  std::vector<UserAttribute> attributes;
+  const uint64_t count = r.u64();
+  for (uint64_t k = 0; r.ok && k < count; ++k)
+  {
+    UserAttribute attribute;
+    attribute.name = r.str();
+    uint64_t argumentCount = r.u64();
+    for (uint64_t n = 0; r.ok && n < argumentCount; ++n)
+      attribute.arguments.push_back(r.str());
+    attributes.push_back(std::move(attribute));
+  }
+  return attributes;
+}
+
+constexpr std::string_view kCacheMagic = "SLANGKIT-CACHE-6\n";
 
 std::string serialize(const std::string& key, const Artifact& a)
 {
@@ -513,6 +604,10 @@ std::string serialize(const std::string& key, const Artifact& a)
     putU64(out, b.used ? 1 : 0);
     putU64(out, b.sizeBytes);
     putU64(out, static_cast<uint64_t>(b.viewDimension));
+    putU64(out, b.stages);
+    putU64(out, static_cast<uint64_t>(b.sampleType));
+    putU64(out, b.multisampled ? 1 : 0);
+    putAttributes(out, b.attributes);
     putU64(out, b.fields.size());
     for (const UniformField& f : b.fields)
     {
@@ -523,7 +618,9 @@ std::string serialize(const std::string& key, const Artifact& a)
       putU64(out, static_cast<uint64_t>(f.scalar));
       putU64(out, f.width);
       putU64(out, f.runs);
+      putU64(out, f.count);
       putU64(out, f.stride);
+      putU64(out, f.columnMajor ? 1 : 0);
       putU64(out, f.attributes.size());
       for (const UserAttribute& attribute : f.attributes)
       {
@@ -533,6 +630,14 @@ std::string serialize(const std::string& key, const Artifact& a)
           putStr(out, argument);
       }
     }
+  }
+  putU64(out, a.constants.size());
+  for (const ReflectedConstant& c : a.constants)
+  {
+    putStr(out, c.name);
+    putU64(out, c.id);
+    putU64(out, static_cast<uint64_t>(c.scalar));
+    putU64(out, c.isBool ? 1 : 0);
   }
   putStr(out, a.diagnostics);
   return out;
@@ -570,6 +675,10 @@ bool deserialize(const std::string& data, const std::string& key, Artifact& a)
     b.used = r.u64() != 0;
     b.sizeBytes = r.u64();
     b.viewDimension = static_cast<TextureDimension>(r.u64());
+    b.stages = static_cast<uint32_t>(r.u64());
+    b.sampleType = static_cast<ScalarType>(r.u64());
+    b.multisampled = r.u64() != 0;
+    b.attributes = getAttributes(r);
     uint64_t fieldCount = r.u64();
     for (uint64_t j = 0; r.ok && j < fieldCount; ++j)
     {
@@ -581,7 +690,9 @@ bool deserialize(const std::string& data, const std::string& key, Artifact& a)
       f.scalar = static_cast<ScalarType>(r.u64());
       f.width = static_cast<uint32_t>(r.u64());
       f.runs = static_cast<uint32_t>(r.u64());
+      f.count = r.u64();
       f.stride = r.u64();
+      f.columnMajor = r.u64() != 0;
       uint64_t attributeCount = r.u64();
       for (uint64_t k = 0; r.ok && k < attributeCount; ++k)
       {
@@ -595,6 +706,16 @@ bool deserialize(const std::string& data, const std::string& key, Artifact& a)
       b.fields.push_back(std::move(f));
     }
     a.bindings.push_back(std::move(b));
+  }
+  const uint64_t constantCount = r.u64();
+  for (uint64_t i = 0; r.ok && i < constantCount; ++i)
+  {
+    ReflectedConstant c;
+    c.name = r.str();
+    c.id = static_cast<uint32_t>(r.u64());
+    c.scalar = static_cast<ScalarType>(r.u64());
+    c.isBool = r.u64() != 0;
+    a.constants.push_back(std::move(c));
   }
   a.diagnostics = r.str();
   a.source = ArtifactSource::Slang;
@@ -610,6 +731,120 @@ void appendDiagnostics(std::string& out, slang::IBlob* blob)
       out.push_back('\n');
   }
 }
+
+bool sameGuid(const SlangUUID& a, const SlangUUID& b)
+{
+  return std::memcmp(&a, &b, sizeof(SlangUUID)) == 0;
+}
+
+class StringBlob final : public ISlangBlob
+{
+public:
+  explicit StringBlob(std::string text)
+    : m_text(std::move(text))
+  {
+  }
+
+  SLANG_NO_THROW SlangResult SLANG_MCALL queryInterface(
+    SlangUUID const& uuid, void** outObject) override
+  {
+    if (sameGuid(uuid, ISlangUnknown::getTypeGuid()) || sameGuid(uuid, ISlangBlob::getTypeGuid()))
+    {
+      addRef();
+      *outObject = this;
+      return SLANG_OK;
+    }
+    *outObject = nullptr;
+    return SLANG_E_NO_INTERFACE;
+  }
+  SLANG_NO_THROW uint32_t SLANG_MCALL addRef() override { return ++m_refs; }
+  SLANG_NO_THROW uint32_t SLANG_MCALL release() override
+  {
+    const uint32_t refs = --m_refs;
+    if (refs == 0)
+      delete this;
+    return refs;
+  }
+  SLANG_NO_THROW void const* SLANG_MCALL getBufferPointer() override { return m_text.data(); }
+  SLANG_NO_THROW size_t SLANG_MCALL getBufferSize() override { return m_text.size(); }
+
+private:
+  std::string m_text;
+  uint32_t m_refs = 0;
+};
+
+class ModuleFileSystem final : public ISlangFileSystem
+{
+public:
+  ModuleFileSystem(std::map<std::string, std::string> sources, bool readDisk)
+    : m_sources(std::move(sources))
+    , m_readDisk(readDisk)
+  {
+  }
+
+  SLANG_NO_THROW SlangResult SLANG_MCALL queryInterface(
+    SlangUUID const& uuid, void** outObject) override
+  {
+    *outObject = castAs(uuid);
+    if (!*outObject)
+      return SLANG_E_NO_INTERFACE;
+    addRef();
+    return SLANG_OK;
+  }
+  SLANG_NO_THROW uint32_t SLANG_MCALL addRef() override { return ++m_refs; }
+  SLANG_NO_THROW uint32_t SLANG_MCALL release() override
+  {
+    const uint32_t refs = --m_refs;
+    if (refs == 0)
+      delete this;
+    return refs;
+  }
+  SLANG_NO_THROW void* SLANG_MCALL castAs(const SlangUUID& guid) override
+  {
+    const bool known = sameGuid(guid, ISlangUnknown::getTypeGuid()) ||
+      sameGuid(guid, ISlangCastable::getTypeGuid()) ||
+      sameGuid(guid, ISlangFileSystem::getTypeGuid());
+    return known ? static_cast<ISlangFileSystem*>(this) : nullptr;
+  }
+
+  SLANG_NO_THROW SlangResult SLANG_MCALL loadFile(char const* path, ISlangBlob** outBlob) override
+  {
+    *outBlob = nullptr;
+    auto it = m_sources.find(moduleName(path));
+    if (it != m_sources.end())
+      return give(it->second, outBlob);
+    if (!m_readDisk)
+      return SLANG_E_NOT_FOUND;
+    std::ifstream in(path, std::ios::binary);
+    if (!in)
+      return SLANG_E_NOT_FOUND;
+    return give(
+      std::string((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>()), outBlob);
+  }
+
+private:
+  static std::string moduleName(const std::string& path)
+  {
+    std::string name = path.substr(path.find_last_of("/\\") + 1);
+    const std::string extension = ".slang";
+    if (name.size() > extension.size() &&
+      name.compare(name.size() - extension.size(), extension.size(), extension) == 0)
+      name.resize(name.size() - extension.size());
+    std::replace(name.begin(), name.end(), '-', '_');
+    return name;
+  }
+
+  static SlangResult give(std::string text, ISlangBlob** outBlob)
+  {
+    *outBlob = new StringBlob(std::move(text));
+    (*outBlob)->addRef();
+    return SLANG_OK;
+  }
+
+  std::map<std::string, std::string> m_sources;
+  bool m_readDisk = false;
+  uint32_t m_refs = 0;
+};
 
 #endif
 
@@ -641,6 +876,7 @@ struct Compiler::SlangState
 #ifdef SLANGKIT_USE_SLANG
   struct TargetSession
   {
+    Slang::ComPtr<ISlangFileSystem> fileSystem;
     Slang::ComPtr<slang::ISession> session;
     std::unordered_map<std::string, slang::IModule*> modules;
     std::unordered_map<std::string, uint64_t> moduleSourceHashes;
@@ -735,6 +971,8 @@ struct Compiler::SlangState
       key += "\nspecialize=" + s.first + "=" + s.second;
     for (const std::string& m : options.modules)
       key += "\nmodule=" + std::to_string(m.size()) + ":" + m;
+    for (const auto& m : options.moduleSources)
+      key += "\nmoduleSource=" + m.first + "=" + std::to_string(fnv1a(m.second));
     key += "\n" + what + "\n" + source;
     return key;
   }
@@ -804,6 +1042,8 @@ struct Compiler::SlangState
       key += "\nD" + d.first + "=" + d.second;
     for (const auto& p : options.searchPaths)
       key += "\nI" + p;
+    for (const auto& m : options.moduleSources)
+      key += "\nM" + m.first + "=" + std::to_string(fnv1a(m.second));
     return key;
   }
 
@@ -870,6 +1110,20 @@ struct Compiler::SlangState
       paths.push_back(p.c_str());
     sd.searchPaths = paths.data();
     sd.searchPathCount = static_cast<SlangInt>(paths.size());
+
+    if (!options.moduleSources.empty())
+    {
+      for (const char* lib : kLibraryModules)
+      {
+        if (options.moduleSources.count(lib))
+        {
+          diagnostics += std::string("SlangKit: module name '") + lib + "' is reserved\n";
+          return nullptr;
+        }
+      }
+      ts.fileSystem = new ModuleFileSystem(options.moduleSources, !options.searchPaths.empty());
+      sd.fileSystem = ts.fileSystem;
+    }
 
     {
       std::lock_guard<std::mutex> lock(globalSessionMutex());
@@ -1030,6 +1284,7 @@ struct Compiler::SlangState
     a.target = target;
     a.source = ArtifactSource::Slang;
     a.bindings = reflectBindings(linked, static_cast<SlangInt>(eps.size()));
+    a.constants = reflectConstants(linked);
     a.diagnostics = std::move(diagnostics);
     const char* data = static_cast<const char*>(code->getBufferPointer());
     if (target == Target::WGSL)

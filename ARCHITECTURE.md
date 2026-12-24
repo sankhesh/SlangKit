@@ -105,7 +105,7 @@ The stage interfaces replace complete operations:
 | Interface | Operation | Default implementations |
 | --- | --- | --- |
 | `IMaterial` | Evaluate a `SurfaceSample` into a `MaterialSample` | `HostDrivenMaterial` |
-| `ILightingModel` | Compute direct and ambient lighting and resolve radiance | `PhongLighting`, `LambertLighting`, `CookTorranceLighting` |
+| `ILightingModel` | Compute direct and ambient lighting and resolve radiance | `HostDrivenLighting`, `PhongLighting`, `LambertLighting`, `CookTorranceLighting` |
 | `INormalModifier` | Produce the surface normal used for shading | `GeometricNormal` |
 | `ISurfaceOutput` | Determine coverage, depth and final color | `StandardOutput` |
 | `IVertexModifier` | Modify a vertex before projection | `IdentityVertex` |

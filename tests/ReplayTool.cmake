@@ -40,4 +40,21 @@ execute_process(COMMAND ${_tool} --replay "${_program}" -m "${DATA}/good_hooks.s
 if(NOT _kept EQUAL 0)
   message(FATAL_ERROR "-m replaced a bundle's program modules:\n${_err}")
 endif()
+
+set(_sources "${WORK}/with_module_sources")
+file(WRITE "${_sources}/options.txt"
+  "label with_module_sources\ntarget wgsl\nmodule-source helpers=module-source0.slang\n")
+file(WRITE "${_sources}/program.slang" [=[
+import helpers;
+[vk::binding(0, 0)] RWStructuredBuffer<float> data;
+[shader("compute")] [numthreads(64, 1, 1)]
+void main(uint3 id : SV_DispatchThreadID) { data[id.x] = helperValue(); }
+]=])
+file(WRITE "${_sources}/module-source0.slang"
+  "module helpers;\npublic float helperValue() { return 3.5f; }\n")
+execute_process(COMMAND ${_tool} --replay "${_sources}" --no-tint
+  RESULT_VARIABLE _imported OUTPUT_QUIET ERROR_VARIABLE _err)
+if(NOT _imported EQUAL 0)
+  message(FATAL_ERROR "a bundle's module sources were not found on replay:\n${_err}")
+endif()
 file(REMOVE_RECURSE "${WORK}")

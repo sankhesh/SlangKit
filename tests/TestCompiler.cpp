@@ -886,6 +886,25 @@ void testInterfaceVersions(slangkit::Compiler& compiler)
   }
 }
 
+void testShadingDefaults(slangkit::Compiler& compiler)
+{
+  const char* host = R"(
+public struct RendererLighting : ILightingModel {
+  public float3 direct(MaterialSample m, SurfaceSample s, LightSample l) { return float3(0.f); }
+  public float3 ambient(MaterialSample m, SurfaceSample s, float3 a) { return float3(0.f); }
+  public float3 resolve(float3 r, MaterialSample m) { return r; }
+  public override bool isHostDriven() { return true; }
+};
+)";
+  slangkit::Artifact r =
+    compiler.compileSource(versionProbe(std::string("import slangkit_shading;\n") + host,
+      "data[0] = HostDrivenMaterial().isHostDriven() && HostDrivenLighting().isHostDriven() && "
+      "RendererLighting().isHostDriven() && !PhongLighting().isHostDriven() ? 1.f : 0.f;"));
+  if (!r)
+    std::printf("%s", r.diagnostics.c_str());
+  check(static_cast<bool>(r), "isHostDriven() has defaults a type can override");
+}
+
 void testCache()
 {
   const char* src = R"(
@@ -1016,6 +1035,92 @@ bool hasShape(const slangkit::UniformField* f, slangkit::ScalarType scalar, uint
   return f && f->scalar == scalar && f->width == width && f->runs == runs && f->stride == stride;
 }
 
+void testModuleSources(slangkit::Compiler& compiler)
+{
+  const char* program = R"(
+import ms_used;
+[shader("compute")] [numthreads(1, 1, 1)]
+void run(uint3 id : SV_DispatchThreadID) { usedBuffer[id.x] = usedValue(); }
+)";
+  const char* used = R"(
+module ms_used;
+[vk::binding(0, 0)] public RWStructuredBuffer<float> usedBuffer;
+public float usedValue() { return 2.5f; }
+)";
+  const char* unused = R"(
+module ms_unused;
+[vk::binding(0, 0)] public RWStructuredBuffer<uint> unusedBuffer;
+)";
+  slangkit::CompileOptions options;
+  options.reflect = true;
+  options.moduleSources = { { "ms_used", used }, { "ms_unused", unused } };
+  slangkit::Artifact a = compiler.compileSource(program, { "run" }, options);
+  if (!a)
+    std::printf("%s", a.diagnostics.c_str());
+  check(a && byName(a, "usedBuffer") && !byName(a, "unusedBuffer"),
+    "moduleSources: imported modules are found, the others are not linked");
+
+  options.moduleSources["ms_used"] =
+    std::string(used).replace(std::string(used).find("2.5f"), 4, "7.5f");
+  slangkit::Artifact b = compiler.compileSource(program, { "run" }, options);
+  check(b && b.wgsl.find("7.5") != std::string::npos,
+    "moduleSources: a changed module source is compiled again");
+
+  {
+    std::ofstream out("msdiskonly.slang");
+    out << "module msdiskonly;\npublic float diskValue() { return 1.f; }\n";
+  }
+  const char* fromDisk = R"(
+import msdiskonly;
+[vk::binding(0, 0)] RWStructuredBuffer<float> data;
+[shader("compute")] [numthreads(1, 1, 1)]
+void run(uint3 id : SV_DispatchThreadID) { data[id.x] = diskValue(); }
+)";
+  slangkit::CompileOptions withPath;
+  withPath.moduleSources = { { "ms_used", used } };
+  withPath.searchPaths = { "." };
+  check(static_cast<bool>(compiler.compileSource(fromDisk, { "run" }, withPath)),
+    "moduleSources: search paths still read files");
+  std::remove("msdiskonly.slang");
+
+  options.moduleSources = { { "slangkit_core", used } };
+  check(!compiler.compileSource(program, { "run" }, options),
+    "moduleSources: library module names are reserved");
+}
+
+void testUsedOutsideStageBits(slangkit::Compiler& compiler)
+{
+  // Ray generation has no Stage bit: its bindings are used, with an empty stage mask.
+  const char* program = R"(
+[vk::binding(0, 0)] RWStructuredBuffer<float> outBuf;
+[vk::binding(1, 0)] RaytracingAccelerationStructure scene;
+struct Payload { float value; };
+[shader("raygeneration")]
+void rayGen()
+{
+  RayDesc ray;
+  ray.Origin = float3(0.0);
+  ray.Direction = float3(0.0, 0.0, 1.0);
+  ray.TMin = 0.0;
+  ray.TMax = 100.0;
+  Payload payload;
+  payload.value = 0.0;
+  TraceRay(scene, RAY_FLAG_NONE, 0xFF, 0, 1, 0, ray, payload);
+  outBuf[DispatchRaysIndex().x] = payload.value;
+}
+)";
+  slangkit::CompileOptions options;
+  options.target = slangkit::Target::SPIRV;
+  options.reflect = true;
+  slangkit::Artifact a = compiler.compileSource(program, { "rayGen" }, options);
+  if (!a)
+    std::printf("%s", a.diagnostics.c_str());
+  const auto* out = a ? byName(a, "outBuf") : nullptr;
+  const auto* scene = a ? byName(a, "scene") : nullptr;
+  check(out && scene && out->used && scene->used && out->stages == 0 && scene->stages == 0,
+    "reflection: bindings of a stage without a Stage bit are used");
+}
+
 void testFieldShapes(slangkit::Compiler& compiler)
 {
   using slangkit::ScalarType;
@@ -1036,6 +1141,9 @@ void testFieldShapes(slangkit::Compiler& compiler)
       hasShape(field(p, "a1"), ScalarType::Float32, 1, 4, 16) &&
       hasShape(field(p, "am"), ScalarType::Float32, 3, 6, 16),
     "arrays are one run per element or matrix column");
+  check(field(p, "a3") && field(p, "a3")->count == 4 && field(p, "am") &&
+      field(p, "am")->count == 2 && field(p, "v4") && field(p, "v4")->count == 1,
+    "arrays report their length, other fields 1");
   const auto* items = field(p, "items");
   check(items && items->width == 0 && items->runs == 0, "arrays of structs have no shape");
   if (!a)
@@ -1110,6 +1218,28 @@ void testReproducer()
       r.options.specializations == o.specializations &&
       fresh.compileSource(r.source, r.entryPoints, r.options).wgsl == painted.wgsl,
     "a program bundle replays to the same WGSL");
+
+  const char* importsHelpers = R"(
+import helpers;
+[vk::binding(0, 0)] RWStructuredBuffer<float> data;
+[shader("compute")] [numthreads(1, 1, 1)]
+void run(uint3 id : SV_DispatchThreadID) { data[id.x] = helperValue(); }
+)";
+  const std::string helpers = "module helpers;\npublic float helperValue() { return 3.5f; }\n";
+  slangkit::CompileOptions withSources;
+  withSources.moduleSources = { { "helpers", helpers } };
+  withSources.label = "with-sources";
+  slangkit::Artifact imported = compiler.compileSource(importsHelpers, { "run" }, withSources);
+  const fs::path sourcesBundle = dir / "with-sources";
+  check(imported &&
+      readFile((sourcesBundle / "options.txt").string())
+          .find("module-source helpers=module-source0.slang\n") != std::string::npos &&
+      readFile((sourcesBundle / "module-source0.slang").string()) == helpers,
+    "a bundle writes the module sources");
+  check(slangkit::readReproducer(sourcesBundle.string(), r, error) &&
+      r.options.moduleSources == withSources.moduleSources &&
+      fresh.compileSource(r.source, r.entryPoints, r.options).wgsl == imported.wgsl,
+    "a bundle with module sources replays to the same WGSL");
 
   slangkit::Artifact shapes = compiler.compileSource(kShapes);
   fs::path unlabeled;
@@ -1253,8 +1383,10 @@ int main()
     testProgram(compiler);
     testSlang(compiler);
     testOptions(compiler);
+    testModuleSources(compiler);
     testReflection(compiler);
     testNestedReflection(compiler);
+    testUsedOutsideStageBits(compiler);
     testFieldShapes(compiler);
     testTextureDimensions();
     testSpecialization(compiler);
@@ -1264,6 +1396,7 @@ int main()
     testHostHooks(compiler);
     testVolumeHooks(compiler);
     testInterfaceVersions(compiler);
+    testShadingDefaults(compiler);
     testCache();
     testReproducer();
   }
