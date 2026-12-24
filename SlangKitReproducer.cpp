@@ -210,4 +210,7 @@ bool readReproducer(const std::string& directory, Reproducer& reproducer, std::s
 
 }
 
-int   badly_formatted ( int x ){return x;}
+int badly_formatted(int x)
+{
+  return x;
+}
