@@ -142,8 +142,11 @@ bool readReproducer(const std::string& directory, Reproducer& reproducer, std::s
   reproducer = Reproducer();
   std::istringstream lines(options);
   std::string line;
+  size_t sources = 0;
   while (std::getline(lines, line))
   {
+    if (!line.empty() && line.back() == '\r')
+      line.pop_back();
     const size_t space = line.find(' ');
     const std::string key = line.substr(0, space);
     const std::string value = space == std::string::npos ? std::string() : line.substr(space + 1);
@@ -162,11 +165,17 @@ bool readReproducer(const std::string& directory, Reproducer& reproducer, std::s
     else if (key == "module-source")
     {
       const auto nameAndFile = splitPair(value);
+      if (nameAndFile.second != moduleSourceFile(sources++))
+      {
+        error = "module '" + nameAndFile.first + "' names " + nameAndFile.second + ", not " +
+          moduleSourceFile(sources - 1) + ", in " + (dir / "options.txt").string();
+        return false;
+      }
       std::string source;
       if (!readFile(dir / nameAndFile.second, source))
       {
-        error = "no " + nameAndFile.second + " for module '" + nameAndFile.first + "' in " +
-          directory;
+        error =
+          "no " + nameAndFile.second + " for module '" + nameAndFile.first + "' in " + directory;
         return false;
       }
       reproducer.options.moduleSources[nameAndFile.first] = std::move(source);
