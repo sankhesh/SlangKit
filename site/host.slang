@@ -1,6 +1,12 @@
 // The renderer's program. It owns the scene and the pipeline, and leaves eight
 // places for a user's module to change what is drawn: the IShaderHooks methods.
-// The lighting model is an interface too, chosen by name at compile time.
+// The material, the lighting model and the other shading stages are interfaces too, chosen by name
+// at compile time.
+//
+// Besides the color, it writes the ids of what it drew, as VTK does for its hardware selector: the
+// cell and its point nearest to the fragment, each plus one, so 0 is nothing. The page reads them
+// back under the pointer. It draws as many instances of the mesh as the module asks for; a module
+// tells them apart by instanceId.
 
 import slangkit_surface;
 
@@ -38,6 +44,16 @@ struct VertexOutput
     float3 positionMC : POSITIONMC;
     float3 normalVC   : NORMALVC;
     float2 uv         : UV;
+    float2 corner     : CORNER;
+    nointerpolation uint4 cellPoints : CELLPOINTS;
+    nointerpolation uint  cellId     : CELLID;
+    nointerpolation uint  instanceId : INSTANCEID;
+};
+
+struct FragmentOutput
+{
+    float4 color : SV_Target0;
+    uint4  ids   : SV_Target1;
 };
 
 struct SceneSource : ISurfaceSource
@@ -67,15 +83,22 @@ struct SceneSource : ISurfaceSource
 };
 
 [shader("vertex")]
-VertexOutput vertexMain(float3 position : POSITION, float3 normal : NORMAL, float2 uv : TEXCOORD0)
+VertexOutput vertexMain(float3 position : POSITION, float3 normal : NORMAL, float2 uv : UV,
+                        float2 corner : CORNER, uint4 cellPoints : CELLPOINTS,
+                        uint cellId : CELLID, uint instance : SV_InstanceID)
 {
     VertexSample v = VertexSample();
     v.position    = position;
     v.normal      = normal;
     v.uv          = uv;
     v.modelToClip = scene.modelToClip;
-    VertexContext c;
-    v = shadeVertex(shading, hookBlock.hooks, v, c);
+    v.pointId     = cellPoints[uint(corner.x) + 2u * uint(corner.y)];
+    v.cellId      = cellId;
+    v = shading.vertex.modify(v);
+    VertexContext c = vertexContext(v);
+    c.instanceId    = instance;
+    hookBlock.hooks.vertex(c);
+    v = vertexSample(c, v);
 
     VertexOutput o;
     o.position   = projectVertex(hookBlock.hooks, c, mul(scene.modelToClip, float4(v.position, 1.f)));
@@ -83,11 +106,15 @@ VertexOutput vertexMain(float3 position : POSITION, float3 normal : NORMAL, floa
     o.positionMC = v.position;
     o.normalVC   = mul(scene.modelToView, float4(v.normal, 0.f)).xyz;
     o.uv         = v.uv;
+    o.corner     = corner;
+    o.cellPoints = cellPoints;
+    o.cellId     = cellId;
+    o.instanceId = instance;
     return o;
 }
 
 [shader("fragment")]
-float4 fragmentMain(VertexOutput input, bool frontFacing : SV_IsFrontFace) : SV_Target
+FragmentOutput fragmentMain(VertexOutput input, bool frontFacing : SV_IsFrontFace)
 {
     SceneSource source;
     FragmentContext f = FragmentContext();
@@ -99,7 +126,16 @@ float4 fragmentMain(VertexOutput input, bool frontFacing : SV_IsFrontFace) : SV_
     f.positionMC  = input.positionMC;
     f.modelToClip = scene.modelToClip;
     f.viewport    = scene.viewport;
+    f.cellId      = input.cellId;
+    f.instanceId  = input.instanceId;
+    uint nearest  = (input.corner.x > 0.5f ? 1u : 0u) + (input.corner.y > 0.5f ? 2u : 0u);
+    // Only the first instance is the surface itself, so only it can be picked.
+    if (input.instanceId == 0u)
+        f.ids = uint4(input.cellId + 1u, input.cellPoints[nearest] + 1u, 0u, 0u);
     if (!shadeSurface(shading, hookBlock.hooks, source, f))
         discard;
-    return f.color;
+    FragmentOutput o;
+    o.color = f.color;
+    o.ids   = f.ids;
+    return o;
 }

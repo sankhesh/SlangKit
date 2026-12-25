@@ -63,12 +63,14 @@
               <select id="geometry">
                 <option value="sphere">Sphere</option>
                 <option value="torus">Torus</option>
+                <option value="knot">Knot</option>
               </select>
             </label>
             <label data-program="volume" hidden>Data
               <select id="dataset">
                 <option value="cloud">Cloud</option>
                 <option value="phantom">Head phantom</option>
+                <option value="echo">Heart valve echo</option>
               </select>
             </label>
             <label data-program="volume" data-only="cloud" hidden>Anisotropy
@@ -80,6 +82,7 @@
         </div>
         <div class="view-frame">
           <canvas id="view" aria-label="Rendered view; drag to orbit, scroll to zoom"></canvas>
+          <p id="picked" class="picked" hidden></p>
           <p id="no-gpu" class="no-gpu" hidden>
             This browser has no WebGPU, so nothing is drawn here. The compiler still runs: the WGSL,
             the bindings and the controls below update as you edit.
@@ -168,17 +171,27 @@ hookBlock.hooks.lit(f);</code></pre>
         The volume examples are for a second renderer on this page, which marches a volume with
         <code>marchVolume()</code> from <code>slangkit_volume</code>. Its interface is
         <code>IVolumeShaderHooks</code>, and the page picks the renderer by the interface a module
-        implements. It has two datasets. The cloud is lit by scattering: <code>scatter()</code> is
+        implements. It has three datasets. The cloud is lit by scattering: <code>scatter()</code> is
         the hook of the phase function, which runs for each light on each sample and may change how
         much of the light the sample turns toward the eye and how much of it gets there. The head
         phantom is a scan-like field of tissue values, built from ellipsoids after Shepp and
-        Logan's phantom and lit by its gradient, for the medical examples.
+        Logan's phantom and lit by its gradient, for the medical examples. The echo is a heart
+        valve that opens and closes, with the speckle and the cone of a 3D ultrasound.
       </p>
       <p class="aside">
         The science and medicine examples combine hooks for the work those fields do: a field
         evaluated on a surface through a diverging color map, uncertainty drawn as a dither,
-        an isosurface colored by a second variable, an x-ray look and focus and context for anatomy, and a radiologist's
-        window, tissue classes and a cutaway for a scan.
+        an isosurface colored by a second variable, an x-ray look and focus and context for
+        anatomy, and a radiologist's window, tissue classes and a cutaway for a scan.
+      </p>
+      <p class="aside">
+        The advanced examples go further: every hook in one module, hooks composed from other hooks
+        with a generic type, a lighting model and hooks together, halos and depth colors that bring
+        out depth, a glowing silhouette, cell and point picking, ultrasound colored by depth, and a
+        surgical approach. Some use parameters that this page fills or reads by name:
+        <code>float time</code>, <code>uint pickedCell</code>, <code>uint pickedPoint</code> and
+        <code>float3 pickedPosition</code> come from the page, and <code>uint instances</code> sets
+        how many times it draws the mesh. Another renderer has its own way to set them.
       </p>
       <p class="aside">
         SlangKit is shared by VTK's WebGPU backend and anari-webgpu. The shared Slang modules,

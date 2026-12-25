@@ -176,6 +176,19 @@ main { max-width: 1440px; margin: 0 auto; padding: 0 24px; }
 .view-frame { position: relative; border-radius: 8px; overflow: hidden; background: var(--surface-2); }
 #view { display: block; width: 100%; aspect-ratio: 4 / 3; touch-action: none; cursor: grab; }
 #view:active { cursor: grabbing; }
+.picked {
+  position: absolute;
+  left: 10px;
+  bottom: 10px;
+  margin: 0;
+  padding: 3px 9px;
+  border-radius: 6px;
+  background: rgb(0 0 0 / 0.62);
+  color: #fff;
+  font: 0.78rem var(--mono);
+  pointer-events: none;
+}
+.picked[hidden] { display: none; }
 .no-gpu {
   position: absolute;
   inset: 0;
