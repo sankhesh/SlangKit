@@ -19,8 +19,10 @@ The [playground](https://sankhesh.github.io/SlangKit/) runs SlangKit and the
 Slang compiler in the browser: edit a hook and watch a WebGPU renderer pick
 it up, with controls drawn from the hook's reflected parameters. It has a
 surface renderer and a volume ray caster, an example for every hook of each,
-and examples for scientific and medical visualization, such as isosurfaces,
-uncertainty, and a radiologist's window on a head phantom.
+examples for scientific and medical visualization, such as isosurfaces,
+uncertainty, and a radiologist's window on a head phantom, and advanced ones
+that combine hooks for depth halos, a glowing silhouette, cell and point
+picking, and ultrasound colored by depth.
 
 Two renderers use it:
 

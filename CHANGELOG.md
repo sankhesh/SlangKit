@@ -91,6 +91,14 @@ Module interfaces: shading 3.1, hooks 2.0, surface 2.0, volume 3.1, intersect 1.
   window, tissue classes and a cutaway on a head phantom). Its volume
   renderer has the phantom as a second dataset, and its surface renderer
   fills the fragment's model position, model-to-clip transform and viewport.
+- Advanced playground examples: every surface hook in one module, hooks
+  composed with a generic type, a lighting model with hooks, depth halos,
+  depth color, a silhouette glow, cell and point picking, an ultrasound
+  colored by depth and a surgical approach. A module on the page can also
+  replace the other shading stages, such as `ILightingModel`. The surface
+  renderer writes cell and point ids to a second target, draws instances and
+  has a knot shape; the volume renderer has a heart valve echo as a third
+  dataset.
 
 ### Changed
 

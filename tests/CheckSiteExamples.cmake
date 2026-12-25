@@ -27,9 +27,18 @@ foreach(_i RANGE ${_last})
   if(_hooks STREQUAL "IVolumeShaderHooks")
     set(_program volume.slang)
   endif()
+  # The surface program's other stages, which a module may replace as well.
+  set(_stages "")
+  foreach(_stage IMaterial ILightingModel INormalModifier ISurfaceOutput IVertexModifier)
+    file(STRINGS "${SITE}/examples/${_file}" _declaration
+      REGEX "struct [A-Za-z0-9_]+ *: *${_stage}")
+    if(_declaration MATCHES "struct ([A-Za-z0-9_]+) *: *${_stage}")
+      list(APPEND _stages -s "${_stage}=${CMAKE_MATCH_1}")
+    endif()
+  endforeach()
   execute_process(
     COMMAND ${_tool} "${SITE}/${_program}" -e vertexMain -e fragmentMain
-      -m "${SITE}/examples/${_file}" -s ${_hooks}=${_type} --schema -
+      -m "${SITE}/examples/${_file}" -s ${_hooks}=${_type} ${_stages} --schema -
       -o "${WORK}/${_file}.wgsl"
     RESULT_VARIABLE _result OUTPUT_VARIABLE _schema ERROR_VARIABLE _error)
   if(NOT _result EQUAL 0)

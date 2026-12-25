@@ -1,8 +1,10 @@
-// The renderer's volume program. It marches one of two datasets with marchVolume(). The cloud is
+// The renderer's volume program. It marches one of three datasets with marchVolume(). The cloud is
 // lit from one direction by how much of the light gets to each sample and how much of that the
 // cloud turns toward the eye, which a user's module changes in IVolumeShaderHooks::scatter(). The
 // head phantom is a scan-like field of tissue values, lit by its gradient as a medical renderer
-// would. A module changes the samples of either in clip(), opacity(), color(), lit() and output().
+// would. So is the echo, a heart valve that opens and closes, seen as a 3D ultrasound probe sees
+// it: speckled, in a cone that spreads from the probe. A module changes the samples of any of them
+// in clip(), opacity(), color(), lit() and output().
 
 import slangkit_volume;
 
@@ -20,6 +22,7 @@ struct Scene
     float  extinction;
     float  anisotropy;
     uint   dataset;
+    float  time;
 };
 
 [vk::binding(0, 0)] ConstantBuffer<Scene> scene;
@@ -27,8 +30,9 @@ struct Scene
 
 static const uint   kCloud        = 0u;
 static const uint   kPhantom      = 1u;
+static const uint   kEcho         = 2u;
 static const float  kStep         = 0.045f;
-static const float  kPhantomStep  = 0.012f;
+static const float  kScanStep     = 0.012f;
 static const uint   kLightSteps   = 5u;
 static const float  kLightStep    = 0.06f;
 static const float  kLightGrowth  = 1.6f;
@@ -106,16 +110,87 @@ float phantom(float3 texCoord, float soft)
         float  c  = cos(ca.w);
         float  s  = sin(ca.w);
         float3 r  = float3(c * d.x + s * d.y, c * d.y - s * d.x, d.z) / av.xyz;
-        value += av.w * (1.f - smoothstep(1.f - soft, 1.f + soft, dot(r, r)));
+        float  rr = dot(r, r);
+        value += av.w * (soft > 0.f ? 1.f - smoothstep(1.f - soft, 1.f + soft, rr) : float(rr < 1.f));
     }
     return value;
 }
 
-float phantom(float3 texCoord) { return phantom(texCoord, 1e-4f); }
+float phantom(float3 texCoord) { return phantom(texCoord, 0.f); }
+
+float hash(float3 p)
+{
+    p = frac(p * 0.3183099f + float3(0.1f, 0.2f, 0.3f));
+    p *= 17.f;
+    return frac(p.x * p.y * p.z * (p.x + p.y + p.z));
+}
+
+float noise(float3 p)
+{
+    float3 i = floor(p);
+    float3 f = p - i;
+    f = f * f * (3.f - 2.f * f);
+    float4 low  = float4(hash(i), hash(i + float3(1.f, 0.f, 0.f)),
+                         hash(i + float3(0.f, 1.f, 0.f)), hash(i + float3(1.f, 1.f, 0.f)));
+    float4 high = float4(hash(i + float3(0.f, 0.f, 1.f)), hash(i + float3(1.f, 0.f, 1.f)),
+                         hash(i + float3(0.f, 1.f, 1.f)), hash(i + float3(1.f, 1.f, 1.f)));
+    float4 mixed = lerp(low, high, f.z);
+    return lerp(lerp(mixed.x, mixed.y, f.x), lerp(mixed.z, mixed.w, f.x), f.y);
+}
+
+float capsule(float3 p, float3 a, float3 b, float radius)
+{
+    float3 along = b - a;
+    float  h     = saturate(dot(p - a, along) / dot(along, along));
+    return length(p - a - h * along) - radius;
+}
+
+// The echo's anatomy as a distance, negative inside tissue: a chamber wall around the z axis, two
+// leaflets that meet along a curved line and part as the valve opens, and behind them the far wall
+// and two muscles tethered to the leaflets.
+float echoTissue(float3 p)
+{
+    float rho    = length(p.xy);
+    float angle  = atan2(p.y, p.x);
+    float radius = 0.6f + 0.035f * sin(3.f * angle + 0.7f) + 0.1f * smoothstep(0.1f, -0.7f, p.z);
+    float wall   = max(radius - rho, abs(p.z + 0.1f) - 0.75f);
+
+    float beat    = 0.5f + 0.5f * sin(4.f * scene.time);
+    float opening = 0.015f + 0.2f * beat * beat;
+    float across  = 1.f - p.x * p.x / 0.17f;
+    float gap     = opening * across - abs(p.y - 0.13f + 0.55f * p.x * p.x);
+    // The free edges fall away from the probe as they part.
+    float dome    = 0.1f - 0.25f * rho * rho - 0.9f * opening * exp(-14.f * max(-gap, 0.f));
+    float leaflet = max(max(abs(p.z - dome) - 0.045f, rho - 0.66f), gap);
+
+    float back   = -0.72f + 0.25f * rho * rho - p.z;
+    float muscle = min(capsule(p, float3(-0.3f, -0.2f, -0.75f), float3(-0.2f, -0.05f, -0.4f), 0.1f),
+                       capsule(p, float3(0.32f, -0.12f, -0.75f), float3(0.2f, 0.f, -0.42f), 0.09f));
+    return min(min(wall, leaflet), min(-back, muscle));
+}
+
+float echo(float3 texCoord)
+{
+    float3 p = 2.f * texCoord - 1.f;
+    // The cone the probe sees, from an apex in front of the volume.
+    float cone = length(p.xy) - 0.42f * (1.95f - p.z);
+    if (cone > 0.f || p.z > 0.62f)
+        return 0.f;
+    float tissue = echoTissue(p);
+    // Speckle only matters near a boundary.
+    if (tissue > 0.14f)
+        return 0.06f;
+    float speckle = 0.65f * noise(11.f * p) + 0.35f * noise(27.f * p);
+    return lerp(0.06f, 0.55f + 0.4f * speckle, smoothstep(0.045f, -0.045f, tissue + 0.07f * (speckle - 0.5f)));
+}
 
 float field(float3 texCoord)
 {
-    return scene.dataset == kPhantom ? phantom(texCoord) : density(texCoord);
+    switch (scene.dataset) {
+    case kPhantom: return phantom(texCoord);
+    case kEcho:    return echo(texCoord);
+    default:       return density(texCoord);
+    }
 }
 
 struct Cloud : IVolumeSampler
@@ -131,11 +206,18 @@ struct Cloud : IVolumeSampler
     float3 locate(float3 texCoord) { return texCoord; }
     float4 sample(float3 c) { return float4(field(c), 0.f, 0.f, 0.f); }
     // Scattering needs no normal, so the cloud spares the march the six samples of a gradient.
-    // The phantom is lit by its gradient.
+    // The scans are lit by theirs.
     override float3 gradient(float3 c, float3 texCoord, uint component)
     {
-        if (scene.dataset != kPhantom)
+        if (scene.dataset == kCloud)
             return float3(0.f);
+        if (scene.dataset == kEcho) {
+            const float w = 1.f / 100.f;
+            return float3(echo(c + float3(w, 0.f, 0.f)) - echo(c - float3(w, 0.f, 0.f)),
+                          echo(c + float3(0.f, w, 0.f)) - echo(c - float3(0.f, w, 0.f)),
+                          echo(c + float3(0.f, 0.f, w)) - echo(c - float3(0.f, 0.f, w))) /
+                   (2.f * w);
+        }
         const float h    = 1.f / 256.f;
         const float soft = 0.08f;
         return float3(phantom(c + float3(h, 0.f, 0.f), soft) - phantom(c - float3(h, 0.f, 0.f), soft),
@@ -145,8 +227,9 @@ struct Cloud : IVolumeSampler
     }
 };
 
-// The cloud's droplets, and for the phantom a preset that shows the skull faintly and the denser
-// tissue inside it.
+// The cloud's droplets, and presets for the scans: for the phantom one that shows the skull faintly
+// and the denser tissue inside it, and for the echo one that shows tissue in gray and leaves out
+// blood.
 struct Droplets : ITransferFunction
 {
     float normalize(uint component, float value) { return value; }
@@ -155,12 +238,16 @@ struct Droplets : ITransferFunction
         if (scene.dataset == kPhantom)
             return 0.25f * smoothstep(0.6f, 0.9f, normalized) +
                    0.6f * smoothstep(0.26f, 0.3f, normalized) * (1.f - smoothstep(0.34f, 0.38f, normalized));
+        if (scene.dataset == kEcho)
+            return 0.7f * smoothstep(0.3f, 0.5f, normalized);
         return 1.f - exp(-scene.extinction * normalized);
     }
     float3 color(uint component, float normalized)
     {
         if (scene.dataset == kPhantom)
             return normalized > 0.5f ? float3(0.93f, 0.9f, 0.82f) : float3(0.9f, 0.45f, 0.35f);
+        if (scene.dataset == kEcho)
+            return float3(normalized);
         return float3(0.97f);
     }
 };
@@ -212,7 +299,7 @@ struct Sunlit : IVolumeHooks
     // opacity that opacity() left it.
     override float3 shadeSample(VolumeSample s, float3 normal)
     {
-        if (scene.dataset == kPhantom)
+        if (scene.dataset != kCloud)
             return gradientLit(s.color, normal);
         float3 toLight = normalize(scene.lightDirection.xyz);
 
@@ -251,7 +338,7 @@ struct Sunlit : IVolumeHooks
 
 float3 sky(float3 direction)
 {
-    if (scene.dataset == kPhantom)
+    if (scene.dataset != kCloud)
         return lerp(float3(0.015f, 0.017f, 0.022f), float3(0.06f, 0.065f, 0.08f),
                     0.5f + 0.5f * direction.y);
     float  sun  = max(dot(direction, normalize(scene.lightDirection.xyz)), 0.f);
@@ -273,12 +360,12 @@ float4 fragmentMain(float4 position : SV_Position) : SV_Target
                         1.f - position.y / scene.viewport.y * 2.f);
     float3 direction = normalize(scene.forward.xyz + ndc.x * scene.right.xyz + ndc.y * scene.up.xyz);
 
-    bool        scan = scene.dataset == kPhantom;
-    float       step = scan ? kPhantomStep : kStep;
+    bool        scan = scene.dataset != kCloud;
+    float       step = scan ? kScanStep : kStep;
     VolumeMarch m    = VolumeMarch();
     m.baseStep       = step;
-    // Opacity is per unit of distance: the phantom's is per 2% of the head, so a thin skull
-    // stays visible at the finer step.
+    // Opacity is per unit of distance: a scan's is per 2% of half the box, so a thin skull stays
+    // visible at the finer step.
     m.unitDistance   = scan ? 0.02f : 1.f;
     m.maxSteps       = scan ? 320u : 128u;
     m.jitter         = jitterHash(position.xy) * step;
