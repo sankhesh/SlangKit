@@ -83,13 +83,19 @@ Add or update a test with every change in behavior.
 ## Code style
 
 - C++ is formatted with VTK's `.clang-format`, using clang-format 18. Other
-  versions format a few constructs differently, and CI checks with 18.1.8:
+  versions format a few constructs differently, and CI checks with 18.1.8.
+  [pre-commit.ci](https://pre-commit.ci) formats each pull request and pushes
+  a commit with the changes to its branch. On a branch in a fork, that needs
+  "Allow edits by maintainers", which is on by default. To format before you
+  commit, install the same hook with [pre-commit](https://pre-commit.com):
 
   ```sh
-  git ls-files '*.h' '*.cpp' | xargs pipx run clang-format==18.1.8 -i
+  pipx install pre-commit
+  pre-commit install
   ```
 
-  If the check fails, its log shows the diff to apply.
+  `pre-commit run --all-files` formats everything once. If the check fails,
+  its log shows the diff to apply.
 - The library builds without warnings under `-Wall -Wextra` with GCC and
   Clang, and under MSVC's default warning level. CI treats warnings as errors.
 - CI also runs clang-tidy with the checks in `.clang-tidy`. Only the
