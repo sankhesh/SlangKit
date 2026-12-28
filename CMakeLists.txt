@@ -404,10 +404,17 @@ if(PROJECT_VERSION_MAJOR EQUAL 0)
 else()
   set(_SLANGKIT_COMPATIBILITY SameMajorVersion)
 endif()
+# Emscripten's toolchain file reads the pointer size from CMAKE_C_FLAGS only, so a 64-bit build of
+# C++ alone looks like a 32-bit one. A 64-bit package leaves that check to the linker.
+set(_SLANGKIT_ARCH_INDEPENDENT "")
+if(EMSCRIPTEN AND CMAKE_CXX_FLAGS MATCHES "MEMORY64|-m64|--target=wasm64")
+  set(_SLANGKIT_ARCH_INDEPENDENT ARCH_INDEPENDENT)
+endif()
 write_basic_package_version_file(
   "${CMAKE_CURRENT_BINARY_DIR}/SlangKitConfigVersion.cmake"
   VERSION ${PROJECT_VERSION}
-  COMPATIBILITY ${_SLANGKIT_COMPATIBILITY})
+  COMPATIBILITY ${_SLANGKIT_COMPATIBILITY}
+  ${_SLANGKIT_ARCH_INDEPENDENT})
 
 install(FILES
   "${CMAKE_CURRENT_BINARY_DIR}/SlangKitConfig.cmake"

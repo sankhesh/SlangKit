@@ -186,6 +186,7 @@ jobs:
         run: |
           source "$RUNNER_TEMP/emsdk/emsdk_env.sh"
           emcmake cmake -S tests/package -B build-package -DCMAKE_BUILD_TYPE=Release \
+            "-DCMAKE_C_FLAGS=${{ matrix.flags }}" \
             "-DSlangKit_DIR=$PWD/_install/lib/cmake/SlangKit"
           cmake --build build-package
           ctest --test-dir build-package --output-on-failure
