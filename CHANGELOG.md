@@ -9,10 +9,22 @@ are in the Git history.
 
 ## Unreleased
 
-Module interfaces: shading 3.1, hooks 2.0, surface 2.0, volume 3.1, intersect 1.0.
+Module interfaces: shading 3.2, hooks 2.0, surface 2.1, volume 3.1, intersect 1.0.
 
 ### Added
 
+- Physically based materials: `HostMaterial` and `MaterialSample` carry the
+  occlusion, the reflectance of a dielectric (`specularF0`, `specularF90`)
+  and of a metal at grazing angles (`metallicF90`), the anisotropy and a clear
+  coat. `SurfaceSample` has the bitangent and the normal of the coat.
+  `PhysicallyBasedLighting` shades them with the metallic and roughness model
+  of glTF.
+- `ILightingModel::environment()` shades with the light of the renderer's
+  environment, an `EnvironmentSample` that `ISurfaceSource::environment()`
+  gives. `LambertLighting` and `CookTorranceLighting` use it. By default, a
+  source has no environment and a lighting model ignores it, so existing
+  renderers and modules compute what they did. `specularOcclusion()` turns an
+  ambient occlusion into one for reflections.
 - `IMaterial::isHostDriven()` and `ILightingModel::isHostDriven()`, with
   defaults that return false. `HostDrivenMaterial` and the new
   `HostDrivenLighting` return true, so a renderer can keep its own material
