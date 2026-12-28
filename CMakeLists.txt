@@ -278,6 +278,10 @@ if(SLANGKIT_SLANG_ENABLED)
         "$<INSTALL_INTERFACE:$<INSTALL_PREFIX>/${CMAKE_INSTALL_LIBDIR}/lib${_lib}.a>")
       install(FILES "${slang_dist_SOURCE_DIR}/lib/lib${_lib}.a" DESTINATION ${CMAKE_INSTALL_LIBDIR})
     endforeach()
+    # Slang's libraries call a runtime function that Emscripten 6.0.6 removed.
+    if(EMSCRIPTEN_VERSION VERSION_GREATER_EQUAL "6.0.6")
+      target_sources(SlangKit PRIVATE SlangKitUnwind.cpp)
+    endif()
     # Slang's libraries are built with WebAssembly exceptions, and a link cannot mix models.
     target_compile_options(SlangKit PRIVATE -fwasm-exceptions)
     target_link_options(SlangKit_slang INTERFACE -fwasm-exceptions)

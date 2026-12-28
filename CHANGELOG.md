@@ -50,6 +50,8 @@ Module interfaces: shading 3.1, hooks 2.0, surface 2.0, volume 3.1, intersect 1.
   WebAssembly libraries, so a WebAssembly renderer can compile user modules
   at run time. Link such a renderer with `-sALLOW_MEMORY_GROWTH=1` and
   `-sSTACK_SIZE=1MB`. `SLANGKIT_USE_SLANG=OFF` keeps the earlier behavior.
+  Emscripten 6.0.6 and newer work too, although their runtime no longer has a
+  function that Slang's libraries call.
 - `slangkit.mjs`, a WebAssembly module with a JavaScript API to compile,
   reflect and pack parameters in a browser or in node.
 - `tools/slang/build-slang.sh` and a Slang builds workflow compile Slang
