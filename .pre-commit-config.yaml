@@ -1,0 +1,16 @@
+# Copyright 2026 Kitware, Inc.
+# SPDX-License-Identifier: BSD-3-Clause
+
+ci:
+  autofix_commit_msg: Format with clang-format 18.1.8
+  autofix_prs: true
+
+repos:
+  - repo: local
+    hooks:
+      - id: clang-format
+        name: clang-format 18.1.8
+        entry: clang-format -i
+        language: python
+        additional_dependencies: [clang-format==18.1.8]
+        files: \.(h|cpp)$
