@@ -278,6 +278,10 @@ if(SLANGKIT_SLANG_ENABLED)
         "$<INSTALL_INTERFACE:$<INSTALL_PREFIX>/${CMAKE_INSTALL_LIBDIR}/lib${_lib}.a>")
       install(FILES "${slang_dist_SOURCE_DIR}/lib/lib${_lib}.a" DESTINATION ${CMAKE_INSTALL_LIBDIR})
     endforeach()
+    # Slang's libraries call a runtime function that Emscripten 6.0.6 removed.
+    if(EMSCRIPTEN_VERSION VERSION_GREATER_EQUAL "6.0.6")
+      target_sources(SlangKit PRIVATE SlangKitUnwind.cpp)
+    endif()
     # Slang's libraries are built with WebAssembly exceptions, and a link cannot mix models.
     target_compile_options(SlangKit PRIVATE -fwasm-exceptions)
     target_link_options(SlangKit_slang INTERFACE -fwasm-exceptions)
@@ -400,10 +404,17 @@ if(PROJECT_VERSION_MAJOR EQUAL 0)
 else()
   set(_SLANGKIT_COMPATIBILITY SameMajorVersion)
 endif()
+# Emscripten's toolchain file reads the pointer size from CMAKE_C_FLAGS only, so a 64-bit build of
+# C++ alone looks like a 32-bit one. A 64-bit package leaves that check to the linker.
+set(_SLANGKIT_ARCH_INDEPENDENT "")
+if(EMSCRIPTEN AND CMAKE_CXX_FLAGS MATCHES "MEMORY64|-m64|--target=wasm64")
+  set(_SLANGKIT_ARCH_INDEPENDENT ARCH_INDEPENDENT)
+endif()
 write_basic_package_version_file(
   "${CMAKE_CURRENT_BINARY_DIR}/SlangKitConfigVersion.cmake"
   VERSION ${PROJECT_VERSION}
-  COMPATIBILITY ${_SLANGKIT_COMPATIBILITY})
+  COMPATIBILITY ${_SLANGKIT_COMPATIBILITY}
+  ${_SLANGKIT_ARCH_INDEPENDENT})
 
 install(FILES
   "${CMAKE_CURRENT_BINARY_DIR}/SlangKitConfig.cmake"

@@ -232,7 +232,8 @@ renderer, because they end up in one WebAssembly module:
   with `-pthread` stops with an error. CMake downloads 32-bit or 64-bit
   libraries to match the build.
 - **Emscripten version.** Slang 2026.13.1 builds its libraries with
-  Emscripten 6.0.0, and CI uses the same version.
+  Emscripten 6.0.0. SlangKit links them with newer versions too, and CI tests
+  6.0.0 and 6.0.13. Build SlangKit with the version that builds the renderer.
 
 VTK's default WebAssembly build uses these same settings, so it can link
 SlangKit as it is.

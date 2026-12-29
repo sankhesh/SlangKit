@@ -146,9 +146,13 @@ jobs:
             flags: -m64
             # emsdk 6.0.0 installs node 22, which needs a flag to run 64-bit WebAssembly.
             node: node-24.7.0-64bit
+          # 6.0.6 removed a runtime function that Slang's libraries call.
+          - name: WebAssembly, Emscripten 6.0.13
+            flags: ""
+            emsdk: 6.0.13
     env:
       # The Emscripten that Slang builds its WebAssembly libraries with.
-      EMSDK_VERSION: 6.0.0
+      EMSDK_VERSION: ${{ matrix.emsdk || '6.0.0' }}
       CXXFLAGS: -Wall -Wextra -Werror ${{ matrix.flags }}
       LDFLAGS: ${{ matrix.flags }}
     steps:
@@ -182,6 +186,7 @@ jobs:
         run: |
           source "$RUNNER_TEMP/emsdk/emsdk_env.sh"
           emcmake cmake -S tests/package -B build-package -DCMAKE_BUILD_TYPE=Release \
+            "-DCMAKE_C_FLAGS=${{ matrix.flags }}" \
             "-DSlangKit_DIR=$PWD/_install/lib/cmake/SlangKit"
           cmake --build build-package
           ctest --test-dir build-package --output-on-failure
