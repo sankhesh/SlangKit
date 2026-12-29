@@ -14,13 +14,17 @@ automatically.
 | `SHA256SUMS` | A checksum for every file above |
 
 The platforms are `linux-x86_64`, `linux-aarch64`, `macos-arm64`,
-`macos-x86_64`, `windows-x86_64`, `windows-arm64` and `wasm32-emscripten`.
+`macos-x86_64`, `windows-x86_64`, `windows-arm64`, `wasm32-emscripten` and
+`wasm64-emscripten`.
 The Linux archives are built in the `manylinux_2_28` containers, so they run
 on distributions with glibc 2.28 or newer.
 
-The `wasm32-emscripten` archive is for renderers built with Emscripten. It
-holds static libraries, SlangKit's and Slang's, in place of a shared library,
-has no `skc`, and adds the JavaScript module under `share/SlangKit/js`.
+The `wasm32-emscripten` and `wasm64-emscripten` archives are for renderers
+built with Emscripten, with 32-bit and with 64-bit memory. They hold static
+libraries, SlangKit's and Slang's, in place of a shared library, have no
+`skc`, and add the JavaScript module under `share/SlangKit/js`. They are built
+with Emscripten 6.0.13, the version VTK uses, and need 6.0.6 or newer. For an
+older one, build SlangKit from source.
 
 Every file is covered by a build provenance attestation, which records the
 commit and workflow that produced it. Anyone can verify a download:

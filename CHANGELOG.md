@@ -36,7 +36,8 @@ Module interfaces: shading 3.1, hooks 2.0, surface 2.0, volume 3.1, intersect 1.
 - An install includes `share/SlangKit/SlangKit.spdx.json`, an SPDX 2.3 SBOM
   that names the Slang release SlangKit was built with and its SHA-256 hash.
 - A release workflow that builds an archive for each platform, with
-  checksums and build provenance.
+  checksums and build provenance. The WebAssembly archives, for 32-bit and
+  for 64-bit memory, are built with Emscripten 6.0.13 and need 6.0.6 or newer.
 - The release workflow can keep the archives of one commit as a snapshot
   release, `snapshot-<date>-<commit>`, for a renderer's CI to download.
 - `reflectionJson()` returns every reflected binding of an artifact as JSON.
