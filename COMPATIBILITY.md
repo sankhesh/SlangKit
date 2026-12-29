@@ -189,7 +189,8 @@ release, because Slang's own macOS libraries require macOS 26. It runs on
 macOS 11.0 and newer on arm64, and 10.15 and newer on x86_64.
 
 CI also builds SlangKit to WebAssembly with Emscripten 6.0.0, with 32-bit
-and with 64-bit memory, and runs the tests in node. The 32-bit build links
+and with 64-bit memory, and runs the tests in node. Release archives are
+built with Emscripten 6.0.13 and need 6.0.6 or newer. The 32-bit build links
 Slang's released WebAssembly libraries. Slang publishes no 64-bit ones, so
 for a build with `-m64` or `-sMEMORY64`, CMake downloads libraries that
 SlangKit builds from the same Slang release. Both are single-threaded and

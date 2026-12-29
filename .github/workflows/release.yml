@@ -138,14 +138,24 @@ jobs:
           retention-days: 7
 
   package-wasm:
-    name: Package wasm32-emscripten
+    name: Package ${{ matrix.id }}
     needs: plan
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - id: wasm32-emscripten
+            flags: ""
+          - id: wasm64-emscripten
+            flags: -m64
     env:
-      # The Emscripten that Slang builds its WebAssembly libraries with.
-      EMSDK_VERSION: 6.0.0
-      NAME: SlangKit-${{ needs.plan.outputs.version }}-wasm32-emscripten
+      # The Emscripten that VTK builds with. The archives link with 6.0.6 and newer.
+      EMSDK_VERSION: 6.0.13
+      NAME: SlangKit-${{ needs.plan.outputs.version }}-${{ matrix.id }}
+      CXXFLAGS: ${{ matrix.flags }}
+      LDFLAGS: ${{ matrix.flags }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -172,6 +182,15 @@ jobs:
       - name: Install
         run: cmake --install build --prefix "$NAME"
 
+      - name: Build and run a consumer against the package
+        run: |
+          source "$RUNNER_TEMP/emsdk/emsdk_env.sh"
+          emcmake cmake -S tests/package -B build-package -DCMAKE_BUILD_TYPE=Release \
+            "-DCMAKE_C_FLAGS=${{ matrix.flags }}" \
+            "-DSlangKit_DIR=$PWD/$NAME/lib/cmake/SlangKit"
+          cmake --build build-package
+          ctest --test-dir build-package --output-on-failure
+
       - name: Archive
         run: |
           mkdir dist
@@ -180,7 +199,7 @@ jobs:
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: wasm32-emscripten
+          name: ${{ matrix.id }}
           path: dist/
           if-no-files-found: error
           retention-days: 7
