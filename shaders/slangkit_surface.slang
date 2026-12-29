@@ -6,7 +6,7 @@ __exported import slangkit_shading;
 __exported import slangkit_hooks;
 
 public static const int kSurfaceInterfaceVersion = 2;
-public static const int kSurfaceInterfaceRevision = 0;
+public static const int kSurfaceInterfaceRevision = 1;
 
 public interface ISurfaceSource
 {
@@ -23,6 +23,7 @@ public interface ISurfaceSource
     bool opacity(MaterialSample m, inout float4 color) { return true; }
     float depth(FragmentContext f, SurfaceSample s) { return f.depth; }
     void reject() {}
+    EnvironmentSample environment(MaterialSample m, SurfaceSample s) { return EnvironmentSample(); }
 };
 
 public VertexContext vertexContext(VertexSample v)
@@ -150,10 +151,13 @@ public bool surfaceShade<TM : IMaterial, TL : ILightingModel, TN : INormalModifi
     s.normal = shading.normal.normal(s);
     MaterialSample m = shading.material.evaluate(s);
     const uint lights = source.lightCount(s);
-    if (lights == 0u) {
+    const EnvironmentSample environment = source.environment(m, s);
+    if (lights == 0u && !environment.present) {
         f.color = float4(m.ambientColor + m.baseColor, m.opacity);
     } else {
         float3 radiance = shading.lighting.ambient(m, s, source.ambientRadiance(s));
+        if (environment.present)
+            radiance += shading.lighting.environment(m, s, environment);
         for (uint i = 0u; i < lights; ++i) {
             LightSample   light  = source.light(i, s);
             ShadowContext shadow = source.shadow(i, s, light);

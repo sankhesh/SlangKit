@@ -905,6 +905,60 @@ public struct RendererLighting : ILightingModel {
   check(static_cast<bool>(r), "isHostDriven() has defaults a type can override");
 }
 
+void testEnvironment(slangkit::Compiler& compiler)
+{
+  slangkit::Artifact r = compiler.compileSource(versionProbe(
+    "import slangkit_core;\nimport slangkit_shading;\n",
+    "SurfaceSample s = SurfaceSample();\n"
+    "s.host.occlusion = data[0]; s.host.coatStrength = data[1];\n"
+    "MaterialSample m = HostDrivenMaterial().evaluate(s);\n"
+    "EnvironmentSample e = EnvironmentSample();\n"
+    "e.present = true; e.irradiance = float3(PI); e.radiance = float3(1.f);\n"
+    "data[0] = m.coatStrength + PhongLighting().environment(m, s, e).x +\n"
+    "  LambertLighting().environment(m, s, e).x + CookTorranceLighting().environment(m, s, e).x +\n"
+    "  PhysicallyBasedLighting().environment(m, s, e).x;"));
+  if (!r)
+    std::printf("%s", r.diagnostics.c_str());
+  check(static_cast<bool>(r), "lighting models take the environment, or ignore it by default");
+
+  slangkit::Program host = surfaceHost();
+  for (slangkit::Target target : { slangkit::Target::WGSL, slangkit::Target::SPIRV })
+  {
+    slangkit::CompileOptions physical;
+    physical.target = target;
+    physical.specializations = { { "ILightingModel", "PhysicallyBasedLighting" } };
+    slangkit::Artifact p = compiler.compileProgram(host, physical);
+    if (!p)
+      std::printf("%s", p.diagnostics.c_str());
+    check(static_cast<bool>(p), "the physically based lighting model compiles for each target");
+  }
+
+  slangkit::CompileOptions o;
+  o.specializations = { { "ILightingModel", "LambertLighting" } };
+  slangkit::Artifact without = compiler.compileProgram(host, o);
+  std::string source = host.source;
+  const std::string ambient = "    float3 ambientRadiance(SurfaceSample s)";
+  const size_t at = source.find(ambient);
+  check(at != std::string::npos, "the host has an ambient radiance");
+  if (at == std::string::npos)
+    return;
+  source.insert(at,
+    "    override EnvironmentSample environment(MaterialSample m, SurfaceSample s)\n"
+    "    {\n"
+    "        EnvironmentSample e = EnvironmentSample();\n"
+    "        e.present    = true;\n"
+    "        e.irradiance = float3(0.4375f) * m.roughness;\n"
+    "        return e;\n"
+    "    }\n");
+  host.source = source;
+  slangkit::Artifact with = compiler.compileProgram(host, o);
+  if (!with)
+    std::printf("%s", with.diagnostics.c_str());
+  check(without && with && with.wgsl.find("0.4375") != std::string::npos &&
+      without.wgsl.find("0.4375") == std::string::npos,
+    "surfaceShade() gives the lighting model the environment of the source");
+}
+
 void testCache()
 {
   const char* src = R"(
@@ -1492,6 +1546,7 @@ int main()
     testVolumeHooks(compiler);
     testInterfaceVersions(compiler);
     testShadingDefaults(compiler);
+    testEnvironment(compiler);
     testCache();
     testReproducer();
   }

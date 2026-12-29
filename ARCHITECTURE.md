@@ -105,7 +105,7 @@ The stage interfaces replace complete operations:
 | Interface | Operation | Default implementations |
 | --- | --- | --- |
 | `IMaterial` | Evaluate a `SurfaceSample` into a `MaterialSample` | `HostDrivenMaterial` |
-| `ILightingModel` | Compute direct and ambient lighting and resolve radiance | `HostDrivenLighting`, `PhongLighting`, `LambertLighting`, `CookTorranceLighting` |
+| `ILightingModel` | Compute direct, ambient and environment lighting and resolve radiance | `HostDrivenLighting`, `PhongLighting`, `LambertLighting`, `CookTorranceLighting`, `PhysicallyBasedLighting` |
 | `INormalModifier` | Produce the surface normal used for shading | `GeometricNormal` |
 | `ISurfaceOutput` | Determine coverage, depth and final color | `StandardOutput` |
 | `IVertexModifier` | Modify a vertex before projection | `IdentityVertex` |
@@ -113,7 +113,11 @@ The stage interfaces replace complete operations:
 `LightSample.irradiance` is the irradiance a light delivers to a surface
 facing it, in W/m², as in ANARI and glTF. The lighting models divide diffuse
 reflection by π, so an irradiance of π makes a white Lambertian surface
-white. VTK's light intensity follows its Phong convention, where an
+white. `EnvironmentSample.irradiance` follows the same convention, and its
+`radiance` is the environment's reflection, prefiltered for the roughness of
+the material. The lighting model applies `MaterialSample.occlusion` to both,
+because an occlusion holds back the environment and not the lights.
+VTK's light intensity follows its Phong convention, where an
 intensity of 1 does that, so VTK multiplies it by π, as its ANARI light node
 does.
 
